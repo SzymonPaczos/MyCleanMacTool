@@ -8,6 +8,8 @@ MyCleanMacTool mierzy zajętość dysku i pokazuje, które katalogi zmieniły ro
 
 Z poziomu wyniku można otworzyć kategorię albo użyć **Pokaż wszystkie**. Lista łączy do 30 największych folderów z każdej kategorii. Gdy pomiar obejmuje więcej pozycji, panel wskazuje liczbę pokazanych i łączną liczbę folderów. Ponowienie pozostawia wcześniejszy szacunek do czasu zakończenia skanu. [Mapa przejść](przejscia.md) rozróżnia uruchomienie na żądanie i w tle.
 
+W [Autostarcie](autostart.md) użytkownik może sprawdzić, co wywołuje zadanie w tle. Proponowaną nazwę da się zastąpić własną bez edycji konfiguracji systemu. Wyjaśnienie AI dotyczy tylko wybranego wpisu. Zawsze można wrócić do listy bez udostępniania danych.
+
 ## Kierunek rozwoju
 
 Poniższe scenariusze opisują projekt kolejnych funkcji. [Stan wdrożenia](tematy.md) i [testy](plan.md) są prowadzone osobno. Miarą użyteczności jest czas od zauważenia przyrostu do trafnej decyzji. Uzasadnione pozostawienie pliku może być najlepszym wynikiem.
@@ -34,7 +36,7 @@ Pytanie **„Co chcesz sprawdzić?”** jest dostępne w ustawieniach skanu. Obe
 
 ## Docelowe okno i nawigacja
 
-Stały lewy pasek zawiera **Auto Care, Zmiany, Dysk, Konta, Agentów, Plan i Historię**. U dołu są Reguły i Ustawienia. Górna belka zachowuje wolumen lub konto, zakres czasu, stan pomiaru i wyszukiwarkę. Środek służy do porównywania wyników. Po prawej otwiera się inspektor zaznaczonej pozycji. W wąskim oknie szczegół zajmuje miejsce listy, a powrót zachowuje filtr, sortowanie i zaznaczenie. Menu na pasku macOS pokazuje tylko zapas, ostatnią istotną zmianę, stan obserwacji i pauzę.
+Stały lewy pasek zawiera **Auto Care, Zmiany, Dysk, Autostart, Konta, Agentów, Plan i Historię**. U dołu są Reguły i Ustawienia. Górna belka zachowuje wolumen lub konto, zakres czasu, stan pomiaru i wyszukiwarkę. Środek służy do porównywania wyników. Po prawej otwiera się inspektor zaznaczonej pozycji. W wąskim oknie szczegół zajmuje miejsce listy, a powrót zachowuje filtr, sortowanie i zaznaczenie. Menu na pasku macOS pokazuje tylko zapas, ostatnią istotną zmianę, stan obserwacji i pauzę.
 
 | Widok | Pytanie użytkownika | Zawartość i następna czynność |
 |---|---|---|

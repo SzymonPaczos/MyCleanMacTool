@@ -18,6 +18,8 @@ Polecenie `swift test` uruchamia testy pakietu. Pojedynczy zestaw można wybrać
 
 [Graf przejść](przejscia.json) jest ręcznym modelem ścieżek. Po zmianie nawigacji zaktualizuj stany i drogi, uruchom `python3 -B scripts/ux_flows.py` i przejrzyj [wygenerowane mapy](przejscia.md). Polecenia `python3 -B tests/test_ux_flows.py` i `python3 -B scripts/ux_flows.py --check` wykrywają błędy grafu i rozbieżności dokumentacji. Faktyczne zachowanie okna wymaga osobnej próby.
 
+[Mapa Autostartu](autostart-przejscia.md) ma osobny [graf](autostart-przejscia.json). Do generowania i sprawdzania dodaj opcję `--startup`. [Testy zapytań](../tests/MyCleanMacToolTests/StartupExplanationTests.swift) sprawdzają żądanie na fikcyjnych danych bez połączenia z usługą.
+
 ## Próby ręczne na macOS
 
 Użyj osobnego konta testowego, przykładowych danych i pakietu zbudowanego przez `./scripts/build.sh debug`. Zanotuj wersję systemu, wersję aplikacji, zakres i wynik każdej próby. Do zgłoszenia wystarczą kroki odtworzenia i zaobserwowane zachowanie.
@@ -28,6 +30,7 @@ Użyj osobnego konta testowego, przykładowych danych i pakietu zbudowanego prze
 4. **Przyrost w projekcie.** Wybierz dostępny folder testowy. Po pierwszym skanie dodaj plik do zagnieżdżonego `node_modules` i ponów skan. Sprawdź pojedyncze ujęcie zmiany w kategorii oraz niezależny wynik całego wolumenu.
 5. **Archiwum zewnętrzne.** Na nośniku testowym umieść zdjęcie z plikiem XMP, osobny XMP i repozytorium Git. Odznacz plik towarzyszący zdjęciu. Sprawdź, czy zdjęcie również zostało odznaczone. Wyeksportuj plan poza źródłem i potwierdź zachowanie obu wpisów oraz przyczyn pominięcia. Porównaj zawartość nośnika przed próbą i po niej.
 6. **Widoczność skanu.** Przy minimalnej szerokości okna znajdź przycisk „Skanuj Maca” bez przewijania. Sprawdź wynik dla tymczasowej pamięci npm, otwórz kategorię i porównaj ścieżkę z Finderem. Po anulowaniu następnej próby sprawdź oznaczenie poprzedniego wyniku.
+7. **Rozpoznanie zadania.** Na koncie testowym znajdź fikcyjny wpis po fragmencie identyfikatora. Nadaj lokalną nazwę, odśwież i przywróć propozycję. Porównaj oryginalny plik przed i po próbie. W podglądzie AI sprawdź trzy pola i brak ścieżek. Wyjdź przez Esc. Filtr i wybór powinny pozostać bez zmian. Powtórz z VoiceOver.
 
 ## Projekt rozpoznawania zdarzeń
 

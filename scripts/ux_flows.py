@@ -51,26 +51,72 @@ def quoted(label):
     return label.replace('"', "#quot;").replace("|", "#124;").replace("\n", " ")
 
 
+def zoned_map(product):
+    """Distinguish local navigation, local storage and optional model requests."""
+    zones = product["zones"]
+    choices = set(product["choices"])
+    nodes = product["nodes"]
+    zone_of = {}
+    yield "flowchart LR"
+    if not choices <= nodes.keys():
+        raise ValueError("Nieznany stan decyzji")
+    for i, (name, keys) in enumerate(zones.items()):
+        yield f'  subgraph zone{i}["{quoted(name)}"]'
+        yield "    direction TB"
+        for key in keys:
+            if key not in nodes or key in zone_of:
+                raise ValueError(f"Nieznany lub powtórzony stan w sekcji {name}")
+            zone_of[key] = i
+            left, right = ("{", "}") if key in choices else ("[", "]")
+            yield f'    {key}{left}"{key} · {quoted(nodes[key])}"{right}'
+        yield "  end"
+    if zone_of.keys() != nodes.keys():
+        raise ValueError("Każdy stan musi należeć do sekcji")
+    for start, end, cost, label in product["edges"]:
+        text = f'{cost} · {quoted(label)}'
+        if zone_of[start] != zone_of[end]:
+            yield f'  {start} -. "{text}" .-> {end}'
+        else:
+            yield f'  {start} -->|"{text}"| {end}'
+    yield "  classDef state fill:#f1f5f9,stroke:#64748b,color:#0f172a"
+    yield "  classDef decision fill:#fde68a,stroke:#d97706,color:#78350f"
+    for style, keys in [("state", nodes.keys() - choices), ("decision", choices)]:
+        if keys:
+            yield f"  class {','.join(sorted(keys))} {style}"
+
+
 def section(product, costs):
     nodes = product["nodes"]
-    yield from ("", "## " + product["name"], "", product["source"], "", "```mermaid", "flowchart TD")
-    for key, name in nodes.items():
-        yield f'  {key}["{key} · {quoted(name)}"]'
-    for start, end, cost, label in product["edges"]:
-        arrow = "-->" if cost else "-.->"
-        yield f'  {start} {arrow}|"{cost} · {quoted(label)}"| {end}'
+    yield from ("", "## " + product["name"], "", product["source"], "", "```mermaid")
+    if "zones" in product:
+        yield from zoned_map(product)
+    else:
+        yield "flowchart TD"
+        for key, name in nodes.items():
+            yield f'  {key}["{key} · {quoted(name)}"]'
+        for start, end, cost, label in product["edges"]:
+            arrow = "-->" if cost else "-.->"
+            yield f'  {start} {arrow}|"{cost} · {quoted(label)}"| {end}'
     yield from ("```", "", "### Macierz przejść bezpośrednich", "")
     yield from table(["Z ↓ / Do →", *nodes], (
         [start, *(costs.get((start, end), "·") for end in nodes)] for start in nodes
     ))
 
 
-def render(data):
+def render(data, startup=False):
     scenarios = data["scenarios"]
     products = [(product, graph(product, scenarios)) for product in data["products"]]
     if not products or not scenarios:
         raise ValueError("Brak produktów lub scenariuszy")
     lines = [
+        "# Autostart · od listy do wyjaśnienia", "",
+        "[Jak czytać wpisy i chronić dane](autostart.md) · "
+        "[Mapa skanowania dysku](przejscia.md)", "",
+        data["method"], "",
+        "Szary prostokąt oznacza stan, żółty romb wybór, a przerywana strzałka przejście "
+        "między sekcjami. W macierzy kropka oznacza brak bezpośredniego przejścia w modelu.",
+        "",
+    ] if startup else [
         "# Od skanu do folderu", "",
         "Tabela porównuje liczbę świadomych działań. Nie mierzono czasu ani łatwości obsługi. "
         "Pod każdą mapą widać koszty pojedynczych przejść.",
@@ -90,31 +136,38 @@ def render(data):
     lines.extend(table(["Scenariusz", *(p["name"] for p, _ in products)], rows))
     for product, costs in products:
         lines.extend(section(product, costs))
+    source = "autostart-przejscia.json" if startup else "przejscia.json"
+    command = "python3 -B scripts/ux_flows.py" + (" --startup" if startup else "")
     lines.extend((
         "", "## Aktualizacja", "",
-        "Edytuj [graf i scenariusze](przejscia.json). Każde przejście zawiera stan początkowy, "
+        f"Edytuj [graf i scenariusze]({source}). Każde przejście zawiera stan początkowy, "
         "stan końcowy, koszt i opis. W `paths` podaj wszystkie kolejne stany. "
         "Pomiń klucz przy braku danych, a dla scenariusza bez zastosowania wpisz `null`.",
-        "", "```sh", "python3 -B scripts/ux_flows.py", "python3 -B scripts/ux_flows.py --check",
+        "", "```sh", command, command + " --check",
         "python3 -B tests/test_ux_flows.py", "```", "",
     ))
     return "\n".join(lines)
 
 
-def generate(directory, check):
-    content = render(json.loads((directory / "przejscia.json").read_text(encoding="utf-8")))
-    target = directory / "przejscia.md"
+def generate(directory, check, startup=False):
+    stem = "autostart-przejscia" if startup else "przejscia"
+    source = directory / (stem + ".json")
+    target = directory / (stem + ".md")
+    content = render(json.loads(source.read_text(encoding="utf-8")), startup=startup)
     if check:
         if not target.is_file() or target.read_bytes() != content.encode("utf-8"):
-            raise ValueError("Odśwież docs/przejscia.md poleceniem python3 -B scripts/ux_flows.py")
+            flag = " --startup" if startup else ""
+            raise ValueError(f"Odśwież docs/{target.name} poleceniem python3 -B scripts/ux_flows.py{flag}")
     else:
         target.write_text(content, encoding="utf-8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--startup", action="store_true", help="Wybierz osobną mapę Autostartu")
     parser.add_argument("--check", action="store_true", help="Sprawdź zgodność bez zapisu")
     try:
-        generate(DOCS, parser.parse_args().check)
+        args = parser.parse_args()
+        generate(DOCS, args.check, startup=args.startup)
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         sys.exit(f"Błąd grafu UX: {error}")

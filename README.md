@@ -2,7 +2,7 @@
 
 **Ile miejsca można odzyskać na Macu?** MyCleanMacTool pokazuje, ile zajmują pamięci podręczne i pliki kompilacji. Osobny wykres pomaga sprawdzić, co zmieniło się od ostatniej instalacji zależności lub kompilacji projektu.
 
-**0.6.0 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Pomiary zostają na Macu. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
+**0.7.0 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Pomiary zostają na Macu. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
 
 [Stan prac](docs/tematy.md) · [Wyniki CI](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) · [Scenariusze testowe](docs/plan.md) · [Zgłoszenia na GitHubie](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
@@ -39,6 +39,12 @@ Podczas pracy aplikacji pomiar wolumenu odbywa się co minutę, a skan folderów
 
 Próbkowanie może pominąć krótkie skoki. Aplikacja nie ustala, który proces wykonał zapis.
 
+## Co uruchamia się w tle?
+
+W **Autostarcie** naciśnij **⌘F** i wyszukaj program lub identyfikator. Zobaczysz źródło wpisu i zadeklarowany harmonogram. Możesz nadać mu własną nazwę w aplikacji i zachować widoczny identyfikator systemowy. Lista obejmuje pliki LaunchAgents i LaunchDaemons w [trzech katalogach](docs/autostart.md#co-obejmuje-lista). Sam wpis nie potwierdza działania procesu.
+
+**Zapytaj AI** pokazuje dane jednego wpisu przed decyzją. Możesz skorzystać z dostępnego modelu Apple, skopiować pytanie do własnego czatu albo wysłać je do OpenAI z użyciem osobno rozliczanego klucza API. Aplikacja nie zapisuje klucza. [Zakres danych i ograniczenia](docs/autostart.md#kiedy-dane-mogą-opuścić-maca)
+
 ## Dostępy i prywatność
 
 - **Zakres automatyczny.** Skan obejmuje także ukryte projekty. Domyślnie pomija Biurko, Dokumenty, Pobrane, Obrazy, Muzykę, Filmy, Kosz i Bibliotekę. Oddzielnie można włączyć m.in. Docker Desktop, dane Xcode, pamięć podręczną i dzienniki. Ręczne otwarcie folderu w eksploratorze lub archiwum może wywołać systemowe pytanie o dostęp.
@@ -61,6 +67,8 @@ Jeden proces łączy okno SwiftUI i menu systemowe. Oba widoki korzystają z teg
 | [ArchiveSelection.swift](Sources/MyCleanMacTool/ArchiveSelection.swift) | Wspólny wybór zdjęcia i jego plików XMP lub AAE. Dowiązania twarde trafiają do ręcznej oceny i nie zwiększają sumy zaznaczonych bajtów. |
 | [Storage.swift](Sources/MyCleanMacTool/Storage.swift) | Próbki pojemności, kontrola porównywalności, bilans i historia w SQLite. |
 | [DiskChanges.swift](Sources/MyCleanMacTool/DiskChanges.swift) | Wyszukiwanie największych zmian i zachowanie lokalnych minimów, maksimów oraz luk przy rysowaniu długich serii. |
+| [StartupCatalog.swift](Sources/MyCleanMacTool/StartupCatalog.swift) i [StartupNames.swift](Sources/MyCleanMacTool/StartupNames.swift) | Odczyt definicji zadań i lokalne nazwy. |
+| [StartupExplanation.swift](Sources/MyCleanMacTool/StartupExplanation.swift) | Przygotowanie trzech pól dla modelu i obsługa odpowiedzi. |
 | [LocalTools.swift](Sources/MyCleanMacTool/LocalTools.swift) | Odczyty z `tmutil`, `diskutil` i lokalnego silnika Docker Desktop. |
 
 ## Testy
@@ -70,6 +78,7 @@ swift test
 python3 -B tests/test_notes.py
 python3 -B tests/test_ux_flows.py
 python3 -B scripts/ux_flows.py --check
+python3 -B scripts/ux_flows.py --startup --check
 ```
 
 [Testy Swift](tests/MyCleanMacToolTests) obejmują m.in. porównywalność skanów, ponowne otwarcie bazy, dowiązania, zagnieżdżone zależności, utratę dostępu i plan archiwum. Wykorzystują katalogi tymczasowe i odczyt rzeczywistej pojemności wolumenu. Zachowanie systemowych okien zgód wymaga osobnej [próby na macOS](docs/plan.md#próby-ręczne-na-macos).
@@ -78,7 +87,7 @@ Drugie polecenie sprawdza niezależny [prototyp wymiany notatek](docs/agenci.md)
 
 ## Badania interfejsu
 
-[Mapa przejść i 23 scenariusze](docs/przejscia.md) porównują Auto Care z poprzednią wersją i zaobserwowanymi ścieżkami w Smart Care. [Matryca funkcji](docs/konkurencja.md) obejmuje osiem kolejnych narzędzi. [Metoda audytu](.agents/skills/myclean-ux/SKILL.md) opisuje aktualizację po zmianie interfejsu. Testy sprawdzają spójność modelu i dokumentacji. Odnalezienie przycisku bez podpowiedzi wymaga osobnego testu z użytkownikiem.
+[Mapa przejść i 23 scenariusze](docs/przejscia.md) porównują Auto Care z poprzednią wersją i zaobserwowanymi ścieżkami w Smart Care. [Mapa Autostartu](docs/autostart-przejscia.md) obejmuje 19 scenariuszy, w tym rezygnację z wysyłki. [Audyt macOS](docs/audyt-macos.md) łączy zalecenia Apple z konkretnymi zmianami w kodzie. [Matryca funkcji](docs/konkurencja.md) obejmuje osiem kolejnych narzędzi. [Metoda audytu](.agents/skills/myclean-ux/SKILL.md) opisuje aktualizację po zmianie interfejsu. Testy sprawdzają spójność modelu i dokumentacji. Odnalezienie przycisku bez podpowiedzi wymaga osobnego testu z użytkownikiem.
 
 ## Dalsza lektura
 
