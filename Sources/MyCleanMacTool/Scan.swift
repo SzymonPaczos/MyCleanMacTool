@@ -48,22 +48,58 @@ enum Scanner {
     _ path: String, archive: Bool = false, development: Bool = false, scope: AccessScope? = nil,
     progress: (Int) -> Void = { _ in }
   ) throws -> (Report, Archive?) {
-    if let area = scope?.excluded(path) {
-      return (
-        Report(
-          path: path, volume: "", skipped: 1,
-          errors: ["Pominięto • " + area.title + " • sprawdź Dostępy"], scopeKey: scope?.key,
-          excluded: [area.rawValue]), nil
-      )
+    func failure(_ status: ReadStatus, _ reason: String) throws -> (Report, Archive?) {
+      guard let scope else { throw Problem(reason) }
+      return (.unreadable(path, scope: scope, status: status, reason: reason), nil)
+    }
+    if let scope {
+      let area = scope.excluded(path)
+      let package = path.split(separator: "/").lazy.compactMap {
+        AccessScope.mediaPackage(String($0))
+      }.first
+      if let label = area?.title ?? package {
+        let state = area.flatMap { scope.failures[$0] } ?? .skipped
+        var report = Report.unreadable(
+          path, scope: scope, status: state,
+          reason: state.rawValue + " • " + label + " • sprawdź Dostępy", observe: false)
+        report.excluded = [area?.rawValue ?? label]
+        return (report, nil)
+      }
     }
     var root = stat()
-    guard lstat(path, &root) == 0, root.st_mode & S_IFMT == S_IFDIR else {
-      throw Problem("Folder niedostępny • " + path)
+    guard lstat(path, &root) == 0 else {
+      let status = ReadStatus.error(errno)
+      return try failure(status, status.rawValue + " • " + path)
     }
-    let uuid = try volume(path)
+    guard root.st_mode & S_IFMT == S_IFDIR else {
+      return try failure(.missing, "To nie jest folder • " + path)
+    }
+    let uuid: String
+    do { uuid = try volume(path) } catch {
+      let code = (error as NSError).code
+      let status: ReadStatus =
+        code == NSFileReadNoPermissionError
+        ? .denied
+        : [NSFileReadNoSuchFileError, NSFileNoSuchFileError].contains(code)
+          ? .missing : .unavailable
+      return try failure(status, error.localizedDescription)
+    }
     var report = Report(path: path, volume: uuid, scopeKey: scope?.key)
     var excluded = Set<String>()
-    var denied = Set<String>()
+    // Infer a disappeared probe from this traversal only. Never open it again in the background.
+    let origin = AccessScope.normalized(path)
+    var pending = [String: Area]()
+    var scopeDepth = 0
+    if let scope {
+      for area in Area.allCases {
+        let probe = AccessScope.normalized(area.probe(in: scope.home))
+        if probe == origin || probe.hasPrefix(origin == "/" ? "/" : origin + "/") {
+          scopeDepth = max(
+            scopeDepth, probe.split(separator: "/").count - origin.split(separator: "/").count)
+          if scope.enabled.contains(area) { pending[probe] = area }
+        }
+      }
+    }
     var projects = DevIndex()
     var groups = [String: Entry]()
     var seen = Set<ino_t>()
@@ -74,7 +110,7 @@ enum Scanner {
     defer { free(buffer) }
     var paths: [UnsafeMutablePointer<CChar>?] = [buffer, nil]
     guard let stream = fts_open(&paths, FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV, nil) else {
-      throw Problem("Nie można rozpocząć skanu.")
+      return try failure(.error(errno), "Nie można rozpocząć skanu.")
     }
     defer { fts_close(stream) }
     var n = 0
@@ -86,7 +122,10 @@ enum Scanner {
     while true {
       errno = 0
       guard let ptr = fts_read(stream) else {
-        if errno != 0 { throw Problem("Odczyt przerwany • " + String(cString: strerror(errno))) }
+        if errno != 0 {
+          return try failure(
+            .error(errno), "Odczyt przerwany • " + String(cString: strerror(errno)))
+        }
         break
       }
       n += 1
@@ -102,16 +141,16 @@ enum Scanner {
         continue
       }
       if [FTS_DNR, FTS_ERR, FTS_NS, FTS_DC].contains(kind) {
-        if let scope, node.fts_errno == EACCES || node.fts_errno == EPERM {
-          let failed = String(cString: node.fts_path)
-          for area in scope.enabled
-          where area.probe(in: scope.home) == failed || area.path(in: scope.home) == failed {
-            denied.insert(area.rawValue)
-          }
-        }
+        let status = ReadStatus.error(node.fts_errno)
         let reason =
           String(cString: node.fts_path) + " • " + String(cString: strerror(node.fts_errno))
-        if node.fts_level == 0 || node.fts_errno == EIO { throw Problem(reason) }
+        if node.fts_level == 0 { return try failure(status, reason) }
+        if node.fts_errno == EIO { throw Problem(reason) }
+        if let scope, depth <= scopeDepth {
+          for area in scope.affected(by: String(cString: node.fts_path)) {
+            report.recordFailure(status, area: area)
+          }
+        }
         skip(reason)
         continue
       }
@@ -125,13 +164,9 @@ enum Scanner {
         projects.enter(depth, name: String(cString: name), bytes: report.bytes, files: report.files)
       }
       if let scope, kind == FTS_D {
-        let directory = String(cString: name).lowercased()
-        let package: String? =
-          directory.hasSuffix(".photoslibrary")
-          ? "Biblioteka Zdjęć"
-          : (directory.hasSuffix(".musiclibrary") || directory.hasSuffix(".tvlibrary")
-            || directory.hasSuffix(".imovielibrary") ? "Biblioteka multimediów" : nil)
-        let area = depth <= 3 ? scope.excluded(String(cString: node.fts_path)) : nil
+        let package = AccessScope.mediaPackage(String(cString: name))
+        let candidate = depth <= scopeDepth ? String(cString: node.fts_path) : nil
+        let area = candidate.flatMap(scope.excluded)
         if package != nil || area != nil {
           fts_set(stream, ptr, FTS_SKIP)
           let label = area?.rawValue ?? package ?? "Multimedia"
@@ -139,6 +174,9 @@ enum Scanner {
             skip("Poza zakresem • " + (area?.title ?? label) + " • zobacz Dostępy")
           }
           continue
+        }
+        if let candidate, !pending.isEmpty {
+          pending.removeValue(forKey: AccessScope.normalized(candidate))
         }
       }
       if info.st_dev != root.st_dev || info.st_flags & UInt32(SF_DATALESS) != 0 {
@@ -190,15 +228,21 @@ enum Scanner {
     }
     try Task.checkCancellation()
     var end = stat()
-    guard lstat(path, &end) == 0, end.st_dev == root.st_dev, end.st_ino == root.st_ino,
+    guard lstat(path, &end) == 0 else {
+      return try failure(.error(errno), "Folder przestał być dostępny • " + path)
+    }
+    guard end.st_dev == root.st_dev, end.st_ino == root.st_ino,
       try volume(path) == uuid
-    else { throw Problem("Nośnik odłączono lub zmienił się folder.") }
+    else { return try failure(.unavailable, "Nośnik odłączono lub zmienił się folder.") }
     report.entries = Array(
       groups.values.sorted { $0.bytes == $1.bytes ? $0.path < $1.path : $0.bytes > $1.bytes }
         .prefix(100))
     if development { report.development = projects.result() }
     if !excluded.isEmpty { report.excluded = excluded.sorted() }
-    if !denied.isEmpty { report.denied = denied.sorted() }
+    for area in pending.values where report.accessFailures?[area.rawValue] == nil {
+      report.recordFailure(.missing, area: area)
+      skip("Brak folderu • " + area.title)
+    }
     if archive {
       let photos = Set(
         items.compactMap { item -> String? in

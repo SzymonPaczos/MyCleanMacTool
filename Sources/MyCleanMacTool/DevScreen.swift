@@ -22,11 +22,15 @@ struct DevScreen: View {
       }
       if let latest = m.snapshots.last {
         let baseline = m.snapshots.dropLast().last
-        let previous = baseline?.development ?? []
+        let comparable = baseline.flatMap { latest.visibleChange(from: $0) } != nil
+        let previous = comparable ? (baseline?.development ?? []) : []
         let partial =
           latest.reports.contains { $0.skipped > 0 }
           || baseline?.reports.contains { $0.skipped > 0 } == true
-        if let baseline {
+        if baseline != nil && !comparable {
+          Text("Brak porównania. Sprawdź dostęp do obserwowanych folderów i ponów pomiar.")
+            .font(face(12)).foregroundStyle(Color.amber)
+        } else if let baseline {
           Text(
             "Zmiany od \(stamp(baseline.sample)) • \(partial ? "tylko widoczne dane, zakres może się różnić" : "kolejne skany")"
           ).small()

@@ -226,7 +226,7 @@ struct Dashboard: View {
             ) { r in
               FolderLine(
                 entry: Entry(path: r.path, bytes: r.bytes, files: r.files), change: diffs[r.path],
-                warning: r.skipped > 0
+                warning: r.skipped > 0, status: r.rootStatus
               ) {
                 m.explorer = r
                 page = .folders
@@ -254,12 +254,7 @@ struct Dashboard: View {
         let partial =
           new?.reports.contains { $0.skipped > 0 } == true
           || old?.reports.contains { $0.skipped > 0 } == true
-        let visible = old.flatMap { a in
-          new.map { b in
-            b.reports.reduce(Int64(0)) { $0 + $1.bytes }
-              - a.reports.reduce(Int64(0)) { $0 + $1.bytes }
-          }
-        }
+        let visible = old.flatMap { before in new?.visibleChange(from: before) }
         Text(
           partial
             ? "Niepełny zakres • widoczne pliki"

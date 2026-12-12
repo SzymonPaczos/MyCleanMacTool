@@ -5,6 +5,7 @@ struct FolderLine: View {
   let entry: Entry
   var change: Int64? = nil
   var warning = false
+  var status: ReadStatus? = nil
   var action: () -> Void
   var body: some View {
     HStack(spacing: 12) {
@@ -25,7 +26,9 @@ struct FolderLine: View {
               Text(delta(change)).foregroundStyle(change >= 0 ? Color.gold : Color.sky)
             }
             Text(
-              warning && entry.files == 0 ? "Niepełny" : (warning ? "≥ " : "") + bytes(entry.bytes)
+              status?.rawValue
+                ?? (warning && entry.files == 0
+                  ? "Niepełny" : (warning ? "≥ " : "") + bytes(entry.bytes))
             ).foregroundStyle(Color.sub)
           }.font(face(12, .semibold))
         }.contentShape(Rectangle())
@@ -121,14 +124,18 @@ struct Browser: View {
     if let r = m.explorer {
       Panel(r.name, "folder") {
         Text(short(r.path)).small().textSelection(.enabled)
-        equation("Alokacja plików • \(r.files) pozycji", bytes(r.bytes))
+        if let status = r.rootStatus {
+          equation("Stan ostatniego skanu", status.rawValue, .amber)
+          Text("Sprawdź zakres w Dostępach. Ręczne otwarcie folderu może wywołać pytanie macOS.")
+            .small()
+        } else {
+          equation("Alokacja plików • \(r.files) pozycji", bytes(r.bytes))
+        }
         omissions(r.skipped, r.errors)
         TextField("Filtruj 100 największych pozycji", text: $query).textFieldStyle(.roundedBorder)
-        let previous = m.snapshots.last { snap in
-          snap.reports.contains(where: { $0.path == r.path && $0.volume == r.volume })
-        }
         let base = m.snapshots.dropLast().last?.reports.first(where: {
-          $0.path == r.path && $0.volume == r.volume
+          r.comparable && $0.comparable && $0.scopeKey == r.scopeKey && $0.path == r.path
+            && $0.volume == r.volume
         })
         let entries = r.entries.filter {
           query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)
@@ -138,7 +145,7 @@ struct Browser: View {
           ForEach(entries) { entry in
             let prior = base?.entries.first(where: { $0.path == entry.path })
             FolderLine(
-              entry: entry, change: previous == nil ? nil : prior.map { entry.bytes - $0.bytes }
+              entry: entry, change: prior.map { entry.bytes - $0.bytes }
             ) {
               var folder: ObjCBool = false
               if FileManager.default.fileExists(atPath: entry.path, isDirectory: &folder),
@@ -160,7 +167,8 @@ struct Browser: View {
       Panel("Ostatni odczyt obserwowanych folderów", "folder") {
         ForEach(last.reports) { r in
           FolderLine(
-            entry: Entry(path: r.path, bytes: r.bytes, files: r.files), warning: r.skipped > 0
+            entry: Entry(path: r.path, bytes: r.bytes, files: r.files), warning: r.skipped > 0,
+            status: r.rootStatus
           ) { m.explorer = r }
         }
       }
@@ -216,9 +224,15 @@ struct Diagnostics: View {
           VStack(alignment: .leading, spacing: 6) {
             equation(
               short(r.path),
-              r.volume.isEmpty ? "Brak dostępu" : bytes(r.bytes) + "    " + delta(diffs[r.path]))
+              r.rootStatus?.rawValue
+                ?? (r.volume.isEmpty
+                  ? "Brak pomiaru" : bytes(r.bytes) + "    " + delta(diffs[r.path])))
             omissions(r.skipped, r.errors)
-            if let old = base?.reports.first(where: { $0.path == r.path && $0.volume == r.volume })
+            if r.comparable,
+              let old = base?.reports.first(where: {
+                $0.comparable && $0.scopeKey == r.scopeKey && $0.path == r.path
+                  && $0.volume == r.volume
+              })
             {
               let changes = r.entries.compactMap { e -> (String, Int64)? in
                 guard let o = old.entries.first(where: { $0.path == e.path }), e.bytes != o.bytes

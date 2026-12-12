@@ -2,7 +2,7 @@
 
 **Co zajęło miejsce na Macu od wczoraj?** MyCleanMacTool pokazuje historię zajętości dysku, zmiany rozmiarów wybranych folderów i niewyjaśnioną część bilansu.
 
-**0.3.1 · wersja testowa na macOS.** Natywna aplikacja SwiftUI. Skaner odczytuje metadane i krótkie wskaźniki Git. Nie przenosi i nie usuwa plików. Podgląd archiwum działa lokalnie. Integracje kont poczty i chmur oraz sterowanie przez asystenta są w planach.
+**0.3.2 · wersja testowa na macOS.** Natywna aplikacja SwiftUI. Skaner odczytuje metadane i krótkie wskaźniki Git. Nie przenosi i nie usuwa plików. Podgląd archiwum działa lokalnie. Integracje kont poczty i chmur oraz sterowanie przez asystenta są w planach.
 
 [Postęp prac](https://github.com/SzymonPaczos/MyCleanMacTool/issues) · [Plan wersji 0.1.0](https://github.com/SzymonPaczos/MyCleanMacTool/milestone/1) · [Zgłoś pomysł lub problem](https://github.com/SzymonPaczos/MyCleanMacTool/issues/new/choose)
 
@@ -24,8 +24,12 @@ Skrypt buduje pakiet dla bieżącego Maca i podpisuje go lokalnie. Możesz skopi
 
 ## Dostępy
 
+Przewodnik zaczyna od Pobranych. Wybierz dowolny krok albo **Wstrzymaj i pokaż listę**, żeby zobaczyć wszystkie wyniki. Możesz wznowić przewodnik od zapamiętanego kroku. Podsumowanie obejmuje 14 zakresów monitorowania. Biblioteka Zdjęć oraz test dysku zewnętrznego mają osobne kroki.
+
 - **Sprawdź i włącz** odczytuje listę plików we wskazanym katalogu. macOS może wówczas poprosić o zgodę. Po udanym teście ten zakres zostanie uwzględniony w kolejnych skanach obserwowanych folderów. Data oznacza wynik ostatniej próby. Podfoldery mogą mieć inne ograniczenia.
-- **Pomiń** lub **Wyłącz** wyklucza zakres z monitoringu. Zgodami systemowymi zarządzasz w Ustawieniach systemowych → Prywatność i ochrona. Po odmowie możesz wybrać **Ustawienia i ponowny test**. Zmiana zakresu zaczyna nową serię porównań folderów i zachowuje wykres dysku.
+- **Pomiń** lub **Wyłącz** wyklucza zakres z monitoringu. Zgodami systemowymi zarządzasz w Ustawieniach systemowych → Prywatność i ochrona. Po odmowie możesz wybrać **Ustawienia i ponowny test**. Gdy wrócisz bezpośrednio do tej samej pozycji, aplikacja ponowi tylko ten test, jeden raz. Zmiana zakresu zaczyna nową serię porównań folderów i zachowuje wykres dysku.
+- **Brak folderu** oznacza, że pod wskazaną ścieżką nie znaleziono katalogu. **Brak dostępu** oznacza odmowę odczytu. W obu przypadkach aplikacja wstrzymuje automatyczne próby odczytu tego zakresu. W przewodniku wybierz **Ponów test**. Dla własnego folderu spoza listy wybierz **Zmierz ponownie** w przeglądzie. Brakujący pomiar nie jest liczony jako zwolnione miejsce.
+- Po zmianie podpisu aplikacji, np. po zainstalowaniu nowej lokalnej kompilacji, włączone zakresy wymagają ponownego potwierdzenia. Aplikacja zachowuje informacje o pominięciach i odmowach. System macOS może wyświetlić własne pytanie przy odczycie dodatkowych podfolderów.
 - Monitoring domyślnie pomija Biurko, Dokumenty, Pobrane, Obrazy, Muzykę, Filmy, Kosz i katalog Biblioteki. Katalogi Developer, Caches i Logs można włączyć niezależnie. Docker Desktop, lokalne katalogi chmur oraz pozostałe dane aplikacji mają oddzielne opcje. Test danych aplikacji sprawdza katalog Mail, nie potwierdza pełnego dostępu do całego dysku.
 - **Zdjęcia** pokazują stan uprawnień PhotoKit. Na życzenie można policzyć widoczne zdjęcia. Ta opcja jest niezależna od folderu Obrazy. Monitoring pomija pakiety `.photoslibrary`.
 - Ręczny wybór folderu w eksploratorze lub archiwum to osobna operacja. Może wywołać systemowe pytanie o dostęp. Żaden pomiar nie wymaga nagrywania ekranu.

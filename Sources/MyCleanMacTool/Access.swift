@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Photos
+import Security
 
 enum Area: String, CaseIterable, Identifiable {
   case downloads = "Downloads"
@@ -79,7 +80,7 @@ enum Area: String, CaseIterable, Identifiable {
   }
 }
 
-enum ReadStatus: String {
+enum ReadStatus: String, Codable {
   case unknown = "Do sprawdzenia"
   case reading = "Sprawdzam…"
   case enabled = "Odczyt działa"
@@ -108,13 +109,46 @@ enum ReadStatus: String {
 struct AccessScope {
   let home: String
   var enabled: Set<Area>
+  var failures: [Area: ReadStatus] = [:]
   var key: String { enabled.map(\.rawValue).sorted().joined(separator: "|") }
+
+  // Lexical only: URL resource probes or resolving symlinks may themselves prompt.
+  static func normalized(_ path: String) -> String {
+    var parts = [Substring]()
+    for part in path.lowercased().split(separator: "/") {
+      if part == ".." {
+        if !parts.isEmpty { parts.removeLast() }
+      } else if part != "." {
+        parts.append(part)
+      }
+    }
+    if parts.starts(with: ["system", "volumes", "data"]) { parts.removeFirst(3) }
+    return "/" + parts.joined(separator: "/")
+  }
+
+  static func mediaPackage(_ name: String) -> String? {
+    let lower = name.lowercased()
+    if lower.hasSuffix(".photoslibrary") { return "Biblioteka Zdjęć" }
+    if [".musiclibrary", ".tvlibrary", ".imovielibrary"].contains(where: lower.hasSuffix) {
+      return "Biblioteka multimediów"
+    }
+    return nil
+  }
+
+  func affected(by path: String) -> Set<Area> {
+    let failed = Self.normalized(path)
+    return enabled.filter { area in
+      let probe = Self.normalized(area.probe(in: home))
+      return probe == failed || probe.hasPrefix(failed + "/")
+    }
+  }
 
   // Check before descending. Standard developer folders remain monitored without a wizard.
   func excluded(_ path: String) -> Area? {
-    guard path.hasPrefix(home + "/") else { return nil }
-    let relative = String(path.dropFirst(home.count + 1))
-    let lower = relative.lowercased()
+    let prefix = Self.normalized(home) + "/"
+    let normalized = Self.normalized(path)
+    guard normalized.hasPrefix(prefix) else { return nil }
+    let lower = String(normalized.dropFirst(prefix.count))
     if lower == "library" {
       return enabled.contains { $0.rawValue.hasPrefix("Library") } ? nil : .library
     }
@@ -137,22 +171,40 @@ final class AccessCenter: ObservableObject {
   @Published var diskOK = false
   @Published var evidence = Set<Area>()
   @Published private(set) var checked = [String: Date]()
-  var pending: Area?
   let prefs: UserDefaults
   let home: String
   let key = "accessChoices.v3"
+  private static let buildIdentity: String = {
+    var process: SecCode?
+    var code: SecStaticCode?
+    var info: CFDictionary?
+    guard SecCodeCopySelf([], &process) == errSecSuccess, let process,
+      SecCodeCopyStaticCode(process, [], &code) == errSecSuccess, let code,
+      SecCodeCopySigningInformation(code, [], &info) == errSecSuccess,
+      let hash = (info as NSDictionary?)?[kSecCodeInfoUnique] as? Data, !hash.isEmpty
+    else { return UUID().uuidString }
+    return hash.base64EncodedString()
+  }()
   init(prefs: UserDefaults, home: String) {
     self.prefs = prefs
     self.home = home
     let saved = prefs.dictionary(forKey: key) as? [String: String] ?? [:]
     checked = prefs.dictionary(forKey: "accessTimes.v3") as? [String: Date] ?? [:]
+    let sameBuild = prefs.string(forKey: "accessBuild.v3") == Self.buildIdentity
     for area in Area.allCases {
-      states[area] = saved[area.rawValue].flatMap(ReadStatus.init(rawValue:)) ?? .unknown
+      let state = saved[area.rawValue].flatMap(ReadStatus.init(rawValue:)) ?? .unknown
+      if let date = checked[area.rawValue], date > Date() || date.timeIntervalSince1970 <= 0 {
+        checked.removeValue(forKey: area.rawValue)
+      }
+      let stale = state == .enabled && (!sameBuild || checked[area.rawValue] == nil)
+      states[area] = stale || state == .reading ? .unknown : state
     }
     refresh()
   }
   var scope: AccessScope {
-    AccessScope(home: home, enabled: Set(Area.allCases.filter { states[$0] == .enabled }))
+    AccessScope(
+      home: home, enabled: Set(Area.allCases.filter { states[$0] == .enabled }),
+      failures: states.filter { [.missing, .denied, .unavailable].contains($0.value) })
   }
   func refresh() {
     photos = PHPhotoLibrary.authorizationStatus(for: .readWrite)
@@ -173,6 +225,18 @@ final class AccessCenter: ObservableObject {
     prefs.set(
       Dictionary(uniqueKeysWithValues: states.map { ($0.key.rawValue, $0.value.rawValue) }),
       forKey: key)
+    prefs.set(Self.buildIdentity, forKey: "accessBuild.v3")
+  }
+  func applyFailures(_ reports: [Report], started: Date) {
+    for report in reports {
+      for (raw, state) in report.accessFailures ?? [:] {
+        guard let area = Area(rawValue: raw), states[area] == .enabled,
+          checking != area, (checked[raw] ?? .distantPast) <= started,
+          [.denied, .missing, .unavailable].contains(state)
+        else { continue }
+        set(state, for: area)
+      }
+    }
   }
   func check(_ area: Area) async {
     guard checking == nil else { return }
@@ -182,13 +246,13 @@ final class AccessCenter: ObservableObject {
     set(status, for: area)
     checking = nil
   }
-  func privacy(_ pane: String, retry: Area? = nil) {
-    pending = retry
-    if let url = URL(
-      string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + pane)
-    {
-      NSWorkspace.shared.open(url)
-    }
+  @discardableResult
+  func privacy(_ pane: String) -> Bool {
+    guard
+      let url = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + pane)
+    else { return false }
+    return NSWorkspace.shared.open(url)
   }
   func countPhotos() async {
     if photos == .notDetermined {

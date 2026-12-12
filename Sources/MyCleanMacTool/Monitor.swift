@@ -3,6 +3,37 @@ import SwiftUI
 
 enum Job { case watch, browse, archive }
 
+// A custom root may have no corresponding permission row. A failed automatic
+// read must not be retried on each tick, even when other roots are healthy.
+struct WatchFailures {
+  private var paused = [String: ReadStatus]()
+  private let key = "pausedWatchRoots"
+  init(prefs: UserDefaults) {
+    let saved = prefs.dictionary(forKey: key) as? [String: String] ?? [:]
+    paused = saved.compactMapValues(ReadStatus.init(rawValue:))
+  }
+  mutating func update(_ reports: [Report], paths: [String], prefs: UserDefaults) {
+    paused = paused.filter { paths.contains($0.key) }
+    for r in reports {
+      if r.hasMeasurement {
+        paused[r.path] = nil
+      } else if let status = r.rootStatus, status != .skipped,
+        r.excluded == nil, r.accessFailures == nil
+      {
+        paused[r.path] = status
+      }
+    }
+    prefs.set(paused.mapValues(\.rawValue), forKey: key)
+  }
+  func placeholder(_ path: String, scope: AccessScope) -> Report? {
+    guard let state = paused[path] else { return nil }
+    return .unreadable(
+      path, scope: scope, status: state,
+      reason: state.rawValue + " • po przywróceniu folderu wybierz „Zmierz ponownie”.",
+      observe: false)
+  }
+}
+
 @MainActor
 final class Monitor: ObservableObject {
   @Published var configured = false
@@ -26,11 +57,13 @@ final class Monitor: ObservableObject {
   private var nextPrune = Date().addingTimeInterval(86400)
   let prefs: UserDefaults
   let access: AccessCenter
+  private var failures: WatchFailures
   static let isQA = Bundle.main.bundleIdentifier == "pl.szymonpaczos.MyCleanPreview"
   static let home = FileManager.default.homeDirectoryForCurrentUser.path
 
   init() {
     prefs = Self.isQA ? UserDefaults(suiteName: "local.myclean.preview")! : .standard
+    failures = WatchFailures(prefs: prefs)
     access = AccessCenter(prefs: prefs, home: Self.home)
     let folder =
       Self.isQA
@@ -79,6 +112,7 @@ final class Monitor: ObservableObject {
   func configure(_ sources: [String], record: Bool) {
     if sources != paths { snapshots.removeAll() }
     paths = sources
+    failures.update([], paths: paths, prefs: prefs)
     prefs.set(paths, forKey: "roots")
     configured = true
     prefs.set(true, forKey: "configured")
@@ -119,7 +153,7 @@ final class Monitor: ObservableObject {
           nextPrune = sample.date.addingTimeInterval(86400)
         }
         if due.timeIntervalSinceNow <= 1 && running == nil && !paths.isEmpty {
-          scan(.watch, roots: paths)
+          scan(.watch, roots: paths, automatic: true)
         }
       }
     } catch { lastError = error.localizedDescription }
@@ -137,10 +171,11 @@ final class Monitor: ObservableObject {
 
   func updateRoots(_ roots: [String]) {
     paths = roots
+    failures.update([], paths: paths, prefs: prefs)
     prefs.set(paths, forKey: "roots")
     snapshots.removeAll()
     due = .distantPast
-    if recording && !paths.isEmpty { scan(.watch, roots: paths) }
+    if recording && !paths.isEmpty { scan(.watch, roots: paths, automatic: true) }
   }
 
   func scopeChanged() {
@@ -148,7 +183,7 @@ final class Monitor: ObservableObject {
     snapshots.removeAll()
     due = .distantPast
   }
-  func scan(_ job: Job, roots: [String]) {
+  func scan(_ job: Job, roots: [String], automatic: Bool = false) {
     guard running == nil, !roots.isEmpty else { return }
     if job == .watch { due = Date().addingTimeInterval(Double(interval * 60)) }
     running = job
@@ -156,11 +191,17 @@ final class Monitor: ObservableObject {
     if job == .browse { explorer = nil }
     if job == .archive { archive = nil }
     let scope = job == .watch ? access.scope : nil
+    let started = Date()
+    let previousFailures = failures
     let task = Task.detached(priority: .utility) { [weak self] () throws -> ([Report], Archive?) in
       var reports = [Report]()
       var plan: Archive?
       for path in roots {
         try Task.checkCancellation()
+        if automatic, let scope, let paused = previousFailures.placeholder(path, scope: scope) {
+          reports.append(paused)
+          continue
+        }
         let label = (path as NSString).lastPathComponent
         let progress: (Int) -> Void = { [weak self] n in
           Task { @MainActor in self?.progress = "\(label) · \(n.formatted()) wpisów" }
@@ -173,11 +214,11 @@ final class Monitor: ObservableObject {
           reports.append(result.0)
           plan = result.1
         } catch {
-          if job != .watch || Task.isCancelled { throw error }
+          guard let scope, !Task.isCancelled else { throw error }
           reports.append(
-            Report(
-              path: path, volume: "", skipped: 1, errors: [error.localizedDescription],
-              scopeKey: scope?.key))
+            .unreadable(
+              path, scope: scope, status: .unavailable,
+              reason: error.localizedDescription, observe: false))
         }
       }
       return (reports, plan)
@@ -194,16 +235,11 @@ final class Monitor: ObservableObject {
         guard !task.isCancelled else { return }
         switch job {
         case .watch:
-          guard scope?.key == access.scope.key else { return }
+          guard scope?.key == access.scope.key, paths == roots else { return }
           access.updateEvidence(reports)
-          for key in reports.flatMap({ $0.denied ?? [] }) {
-            if let area = Area(rawValue: key) { access.set(.denied, for: area) }
-          }
-          if scope?.key != access.scope.key {
-            snapshots.removeAll()
-            due = .distantPast
-            return
-          }
+          access.applyFailures(reports, started: started)
+          failures.update(reports, paths: paths, prefs: prefs)
+          if scope?.key != access.scope.key { snapshots.removeAll() }
           let point = try Sample.measure()
           live = point
           let snap = Snapshot(sample: point, reports: reports)

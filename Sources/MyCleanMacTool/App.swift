@@ -224,7 +224,10 @@ struct Shell: View {
           Spacer()
           if let s = m.live { Text("Wolne \(bytes(s.free)) z \(bytes(s.total))") }
           Divider().frame(height: 12)
-          Text("Wersja 0.3.1")
+          Text(
+            "Wersja "
+              + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+                ?? "robocza"))
         }.small().padding(.horizontal, 16).frame(height: 32).background(Color.side)
       }
     }.frame(minWidth: 1050, minHeight: 660).background(Color.canvas).ignoresSafeArea(

@@ -56,8 +56,31 @@ struct Report: Codable, Identifiable {
   var scopeKey: String?
   var excluded: [String]?
   var denied: [String]?
+  var rootStatus: ReadStatus?
+  var accessFailures: [String: ReadStatus]?
   var id: String { path }
   var name: String { (path as NSString).lastPathComponent }
+  var hasMeasurement: Bool { rootStatus == nil && !volume.isEmpty }
+  var comparable: Bool {
+    hasMeasurement && accessFailures?.isEmpty != false && denied?.isEmpty != false
+  }
+
+  static func unreadable(
+    _ path: String, scope: AccessScope, status: ReadStatus, reason: String, observe: Bool = true
+  ) -> Report {
+    var report = Report(
+      path: path, volume: "", skipped: 1, errors: [reason], scopeKey: scope.key, rootStatus: status)
+    if observe {
+      for area in scope.affected(by: path) { report.recordFailure(status, area: area) }
+    }
+    return report
+  }
+
+  mutating func recordFailure(_ status: ReadStatus, area: Area) {
+    if accessFailures == nil { accessFailures = [:] }
+    accessFailures?[area.rawValue] = status
+    if status == .denied { denied = accessFailures?.filter { $0.value == .denied }.keys.sorted() }
+  }
 }
 struct Snapshot: Codable {
   let sample: Sample
@@ -66,13 +89,28 @@ struct Snapshot: Codable {
   func changes(from before: Snapshot?) -> [(String, Int64)] {
     guard let before, sample.disk == before.sample.disk else { return [] }
     return reports.compactMap { new -> (String, Int64)? in
-      guard new.skipped == 0,
+      guard new.comparable, new.skipped == 0,
         let old = before.reports.first(where: {
-          $0.path == new.path && $0.volume == new.volume && $0.skipped == 0
+          $0.comparable && $0.path == new.path && $0.volume == new.volume && $0.skipped == 0
+            && $0.scopeKey == new.scopeKey
         })
       else { return nil }
       return (new.path, new.bytes - old.bytes)
     }.sorted { abs($0.1) > abs($1.1) }
+  }
+
+  func visibleChange(from before: Snapshot) -> Int64? {
+    guard sample.disk == before.sample.disk, sample.total == before.sample.total,
+      !reports.isEmpty, reports.count == before.reports.count
+    else { return nil }
+    var total: Int64 = 0
+    for (old, new) in zip(before.reports, reports) {
+      guard new.comparable, old.comparable, new.path == old.path, old.volume == new.volume,
+        new.scopeKey == old.scopeKey
+      else { return nil }
+      total += new.bytes - old.bytes
+    }
+    return total
   }
 
   // The difference is an estimate, never a claim about physical APFS blocks.
