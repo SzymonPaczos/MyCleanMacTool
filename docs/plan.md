@@ -2,6 +2,8 @@
 
 [Start](../README.md) · [Produkt](produkt.md) · [Zasady pomiarów](pomiary.md)
 
+Pierwsza wersja testowa 0.1.0 łączy część etapów 1 i 2 w jednym procesie SwiftUI ze skanerem Swift i bazą SQLite. [Instrukcja uruchomienia i aktualny zakres](../README.md#jak-uruchomić) opisuje działające funkcje. Poniższe scenariusze są planem dalszych prac i odbioru.
+
 ## Kolejność prac
 
 | Etap | Co powstaje | Warunek przejścia |
@@ -14,7 +16,7 @@
 
 **Wybór technologii do sprawdzenia.** Rozważamy SwiftUI i osobny skaner Rust. Zacząć od jednego modułu Swift z protokołem źródła pomiarów. Porównać czas, pamięć i liczbę odczytów na katalogu z wieloma małymi plikami oraz na dużym obrazie rzadkim. Wyodrębnić silnik Rust, gdy wynik albo konkretna potrzeba przenośności uzasadni koszt drugiego procesu. Dane historyczne zostają lokalnie. Baza powinna umieć usunąć ścieżki wybranego projektu bez usuwania pozostałych pomiarów.
 
-## Pierwsze zadanie do implementacji
+## Zadanie do implementacji w module wyjaśniania zmian
 
 Na danych testowych przygotować funkcję przyjmującą zbiór obserwacji i przedział czasu. Zwraca osobne zdarzenia, zmianę netto, niewyjaśnioną część, identyfikatory źródeł i decyzję dla każdego obiektu. Przygotować syntetyczne dane wejściowe i osobne oczekiwane wyniki dla E1–E3. Odtworzenie nie wymaga Dockera, uprawnień systemowych, sieci ani Ollamy. Przykład wyjścia dla 13:00–13:22 poniżej.
 

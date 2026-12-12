@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+<key>CFBundleExecutable</key><string>MyCleanMacTool</string>
+<key>CFBundleIdentifier</key><string>@ID@</string>
+<key>CFBundleName</key><string>@NAME@</string>
+<key>CFBundleDisplayName</key><string>@NAME@</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>CFBundleDevelopmentRegion</key><string>pl</string>
+<key>NSRemovableVolumesUsageDescription</key><string>Odczyt nazw i rozmiarów plików do podglądu planu archiwum.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>Pomiar wybranych folderów i podgląd rozmiarów.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>Pomiar rozmiarów plików w wybranym folderze.</string>
+<key>NSDesktopFolderUsageDescription</key><string>Pomiar wybranych folderów i podgląd rozmiarów.</string>
+</dict>
+</plist>

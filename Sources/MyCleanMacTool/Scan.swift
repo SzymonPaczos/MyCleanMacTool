@@ -1,0 +1,201 @@
+import Foundation
+
+struct Proposal: Identifiable, Codable {
+  let source: String
+  let target: String?
+  let reason: String
+  var id: String { source }
+}
+
+struct Archive: Codable {
+  let root: String
+  let volume: String
+  let rows: [Proposal]
+  let skipped: Int
+  let errors: [String]
+  var proposed: Int { rows.filter { $0.target != nil }.count }
+}
+
+enum Scanner {
+  static func volume(_ path: String) throws -> String {
+    guard
+      let id = try URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeUUIDStringKey])
+        .volumeUUIDString
+    else { throw Problem("Brak identyfikatora wolumenu. Wybierz inny folder.") }
+    return id
+  }
+
+  static func overlaps(_ a: String, _ b: String) -> Bool {
+    let x = a.lowercased()
+    let y = b.lowercased()
+    return x == y || x == "/" || y == "/" || x.hasPrefix(y + "/") || y.hasPrefix(x + "/")
+  }
+
+  static func protected(_ path: String) -> Bool {
+    let ext = (path as NSString).pathExtension.lowercased()
+    return [
+      "photoslibrary", "app", "bundle", "vmwarevm", "pvm", "xcodeproj", "sparsebundle",
+      "lrcat", "lrdata", "backupbundle", "musiclibrary", "fcpbundle", "framework", "git", "rtfd",
+      "pages", "numbers", "key",
+    ].contains(ext)
+      || ["Backups.backupdb", ".git", ".TimeMachine", ".Trashes", ".Spotlight-V100", ".fseventsd"]
+        .contains((path as NSString).lastPathComponent)
+      || FileManager.default.fileExists(atPath: path + "/.git")
+  }
+
+  // Physical traversal with no change to the process working directory.
+  static func scan(
+    _ path: String, archive: Bool = false,
+    progress: (Int) -> Void = { _ in }
+  ) throws -> (Report, Archive?) {
+    var root = stat()
+    guard lstat(path, &root) == 0, root.st_mode & S_IFMT == S_IFDIR else {
+      throw Problem("Folder niedostępny • " + path)
+    }
+    let uuid = try volume(path)
+    var report = Report(path: path, volume: uuid)
+    var groups = [String: Entry]()
+    var seen = Set<ino_t>()
+    var items = [Proposal]()
+    var conflicts = [String: Int]()
+    let base = path == "/" ? "/" : path + "/"
+    let buffer = strdup(path)
+    defer { free(buffer) }
+    var paths: [UnsafeMutablePointer<CChar>?] = [buffer, nil]
+    guard let stream = fts_open(&paths, FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV, nil) else {
+      throw Problem("Nie można rozpocząć skanu.")
+    }
+    defer { fts_close(stream) }
+    var n = 0
+    var top = ""
+    func skip(_ reason: String) {
+      report.skipped += 1
+      if report.errors.count < 8 { report.errors.append(reason) }
+    }
+    while true {
+      errno = 0
+      guard let ptr = fts_read(stream) else {
+        if errno != 0 { throw Problem("Odczyt przerwany • " + String(cString: strerror(errno))) }
+        break
+      }
+      n += 1
+      if n % 512 == 0 { try Task.checkCancellation() }
+      if n % 10000 == 0 { progress(n) }
+      let node = ptr.pointee
+      let kind = Int32(node.fts_info)
+      if kind == FTS_DP { continue }
+      if [FTS_DNR, FTS_ERR, FTS_NS, FTS_DC].contains(kind) {
+        let reason =
+          String(cString: node.fts_path) + " • " + String(cString: strerror(node.fts_errno))
+        if node.fts_level == 0 || node.fts_errno == EIO { throw Problem(reason) }
+        skip(reason)
+        continue
+      }
+      guard let info = node.fts_statp?.pointee else {
+        skip("Brak metadanych")
+        continue
+      }
+      if node.fts_level == 1 { top = String(cString: node.fts_path) }
+      if info.st_dev != root.st_dev || info.st_flags & UInt32(SF_DATALESS) != 0 {
+        if kind == FTS_D { fts_set(stream, ptr, FTS_SKIP) }
+        skip("Inny wolumen lub dane zdalne • " + String(cString: node.fts_path))
+        continue
+      }
+      if archive && items.count >= 100000 {
+        throw Problem("Ponad 100 000 elementów planu. Wybierz mniejszy folder.")
+      }
+      if archive && (kind == FTS_D || kind == FTS_F || kind == FTS_SL || kind == FTS_SLNONE) {
+        let full = String(cString: node.fts_path)
+        let relative = String(full.dropFirst(base.count))
+        if kind == FTS_D {
+          if protected(full) {
+            fts_set(stream, ptr, FTS_SKIP)
+            items.append(
+              Proposal(
+                source: relative.isEmpty ? "." : relative, target: nil,
+                reason: "Chroniony zbiór • zostaw w całości"))
+          }
+        } else if kind != FTS_F {
+          items.append(Proposal(source: relative, target: nil, reason: "Dowiązanie • zostaw"))
+        } else {
+          let p = proposal(relative)
+          if let target = p.target {
+            let key = target.precomposedStringWithCanonicalMapping.lowercased()
+            if let index = conflicts[key] {
+              items[index] = Proposal(
+                source: items[index].source, target: nil, reason: "Konflikt nazw")
+              items.append(Proposal(source: relative, target: nil, reason: "Konflikt nazw"))
+            } else {
+              conflicts[key] = items.count
+              items.append(p)
+            }
+          } else {
+            items.append(p)
+          }
+        }
+      }
+      guard kind == FTS_F else { continue }
+      if info.st_nlink > 1 && !seen.insert(info.st_ino).inserted { continue }
+      let bytes = Int64(info.st_blocks) * 512
+      report.bytes += bytes
+      report.files += 1
+      groups[top, default: Entry(path: top, bytes: 0, files: 0)].bytes += bytes
+      groups[top]?.files += 1
+    }
+    try Task.checkCancellation()
+    var end = stat()
+    guard lstat(path, &end) == 0, end.st_dev == root.st_dev, end.st_ino == root.st_ino,
+      try volume(path) == uuid
+    else { throw Problem("Nośnik odłączono lub zmienił się folder.") }
+    report.entries = Array(
+      groups.values.sorted { $0.bytes == $1.bytes ? $0.path < $1.path : $0.bytes > $1.bytes }
+        .prefix(100))
+    if archive {
+      let photos = Set(
+        items.compactMap { item -> String? in
+          let file = item.source as NSString
+          guard item.target != nil,
+            [
+              "cr2", "cr3", "nef", "arw", "dng", "raf", "rw2", "orf", "jpg", "jpeg", "png", "heic",
+              "tiff", "tif",
+            ].contains(file.pathExtension.lowercased())
+          else { return nil }
+          return file.deletingPathExtension
+        })
+      for i in items.indices {
+        let file = items[i].source as NSString
+        if ["xmp", "aae"].contains(file.pathExtension.lowercased()),
+          !photos.contains(file.deletingPathExtension)
+        {
+          items[i] = Proposal(
+            source: items[i].source, target: nil, reason: "Do sprawdzenia • brak pary zdjęcia")
+        }
+      }
+    }
+    let plan =
+      archive
+      ? Archive(
+        root: path, volume: uuid,
+        rows: items.sorted { $0.source.utf8.lexicographicallyPrecedes($1.source.utf8) },
+        skipped: report.skipped, errors: report.errors) : nil
+    return (report, plan)
+  }
+
+  static func proposal(_ source: String) -> Proposal {
+    let ext = (source as NSString).pathExtension.lowercased()
+    let category: String
+    switch ext {
+    case "jpg", "jpeg", "png", "heic", "mov", "cr2", "cr3", "nef", "arw", "dng", "raf", "rw2",
+      "orf", "xmp", "aae", "mp4", "m4v", "srt", "avi", "mkv", "tiff", "tif", "webp", "gif":
+      category = "Zdjęcia i filmy"
+    case "pdf", "doc", "docx", "xls", "xlsx", "csv", "odt", "pptx", "rtf", "txt":
+      category = "Dokumenty"
+    case "mp3", "wav", "flac", "m4a", "aac": category = "Muzyka"
+    case "zip", "7z", "rar", "tar", "gz": category = "Archiwa"
+    default: return Proposal(source: source, target: nil, reason: "Do sprawdzenia")
+    }
+    return Proposal(
+      source: source, target: category + "/" + source,
+      reason: category + " • wg rozszerzenia")
+  }
+}
