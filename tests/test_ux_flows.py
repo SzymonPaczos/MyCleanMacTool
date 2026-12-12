@@ -101,7 +101,12 @@ class UXFlowsTest(unittest.TestCase):
 
     def test_startup_preserves_baseline_and_requires_explicit_confirmation(self):
         baseline = json.loads((ux_flows.DOCS / "przejscia.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(baseline["scenarios"]), 23)
+        history = [p for p in baseline["products"] if p["name"].startswith(
+            ("MyCleanMacTool 0.5.0", "MyCleanMacTool 0.6.0"))]
+        self.assertEqual(len(history), 2)
+        self.assertEqual(len(history[0]["paths"]), 23)
+        self.assertEqual(history[0]["paths"].keys(), history[1]["paths"].keys())
+        self.assertTrue(history[0]["paths"].keys() <= baseline["scenarios"].keys())
         data = json.loads((ux_flows.DOCS / "autostart-przejscia.json").read_text(encoding="utf-8"))
         product = data["products"][0]
         paths = product["paths"]
@@ -114,6 +119,36 @@ class UXFlowsTest(unittest.TestCase):
             self.assertNotIn("W", paths[scenario])
         for scenario, expected in {"open": 1, "name": 3, "apple": 2, "openai": 5}.items():
             self.assertTrue(ux_flows.path_cell(paths, scenario, costs).startswith(f"**{expected}**"))
+
+    def test_auto_care_separates_first_scan_background_refresh_and_cancellation(self):
+        data = json.loads((ux_flows.DOCS / "przejscia.json").read_text(encoding="utf-8"))
+        product = next(p for p in data["products"] if p["name"].startswith("MyCleanMacTool 0.8.0"))
+        costs = ux_flows.graph(product, data["scenarios"])
+        paths = product["paths"]
+        self.assertEqual(paths.keys(), data["scenarios"].keys())
+        self.assertEqual(paths["activeFolder"], ["A", "B", "T"])
+        self.assertEqual(costs["B", "T"], 0)
+        self.assertEqual(paths["openWatch"], ["R", "N"])
+        self.assertEqual(paths["cancelRefresh"], ["N", "X"])
+        self.assertNotEqual(paths["cancel"][-1], paths["cancelRefresh"][-1])
+        self.assertEqual(costs["X", "O"], 1)
+        for scenario, expected in {"first": 1, "join": 1, "manual": 1, "auto": 0,
+                                   "details": 2, "location": 3, "all": 1, "restoreCost": 1,
+                                   "cancel": 1, "cancelAuto": 1, "retry": 1, "refresh": 1,
+                                   "openWatch": 1, "cancelRefresh": 1}.items():
+            with self.subTest(scenario=scenario):
+                self.assertTrue(ux_flows.path_cell(paths, scenario, costs).startswith(f"**{expected}**"))
+
+    def test_split_maps_show_each_edge_once_and_keep_shared_destinations(self):
+        self.product.update(choices=["B"], zones={"Start": ["A"], "Wynik": ["B", "C"]},
+                            splitByZone=True)
+        result = ux_flows.render(self.data)
+        self.assertEqual(result.count("```mermaid"), 2)
+        self.assertEqual(result.count('B{"B · Skan"}'), 2)
+        self.assertEqual(result.count('A -. "1 · Uruchom" .-> B'), 1)
+        self.assertEqual(result.count('B -->|"0 · Gotowe"| C'), 1)
+        self.assertEqual(result.count('C["C · Wynik"]'), 1)
+        self.assertIn("| manual | **1** · A→B→C |", result)
 
 
 if __name__ == "__main__":

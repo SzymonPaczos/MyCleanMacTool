@@ -51,28 +51,35 @@ def quoted(label):
     return label.replace('"', "#quot;").replace("|", "#124;").replace("\n", " ")
 
 
-def zoned_map(product):
-    """Distinguish local navigation, local storage and optional model requests."""
+def zoned_map(product, origins=None):
+    """Keep global state IDs when dividing a dense map by the origin of each edge."""
     zones = product["zones"]
     choices = set(product["choices"])
     nodes = product["nodes"]
+    edges = [edge for edge in product["edges"] if origins is None or edge[0] in origins]
+    visible = set(nodes) if origins is None else {key for edge in edges for key in edge[:2]}
     zone_of = {}
     yield "flowchart LR"
     if not choices <= nodes.keys():
         raise ValueError("Nieznany stan decyzji")
     for i, (name, keys) in enumerate(zones.items()):
-        yield f'  subgraph zone{i}["{quoted(name)}"]'
-        yield "    direction TB"
         for key in keys:
             if key not in nodes or key in zone_of:
                 raise ValueError(f"Nieznany lub powtórzony stan w sekcji {name}")
             zone_of[key] = i
+        if not visible.intersection(keys):
+            continue
+        yield f'  subgraph zone{i}["{quoted(name)}"]'
+        yield "    direction TB"
+        for key in keys:
+            if key not in visible:
+                continue
             left, right = ("{", "}") if key in choices else ("[", "]")
             yield f'    {key}{left}"{key} · {quoted(nodes[key])}"{right}'
         yield "  end"
     if zone_of.keys() != nodes.keys():
         raise ValueError("Każdy stan musi należeć do sekcji")
-    for start, end, cost, label in product["edges"]:
+    for start, end, cost, label in edges:
         text = f'{cost} · {quoted(label)}'
         if zone_of[start] != zone_of[end]:
             yield f'  {start} -. "{text}" .-> {end}'
@@ -80,24 +87,33 @@ def zoned_map(product):
             yield f'  {start} -->|"{text}"| {end}'
     yield "  classDef state fill:#f1f5f9,stroke:#64748b,color:#0f172a"
     yield "  classDef decision fill:#fde68a,stroke:#d97706,color:#78350f"
-    for style, keys in [("state", nodes.keys() - choices), ("decision", choices)]:
+    for style, keys in [("state", visible - choices), ("decision", visible & choices)]:
         if keys:
             yield f"  class {','.join(sorted(keys))} {style}"
 
 
 def section(product, costs):
     nodes = product["nodes"]
-    yield from ("", "## " + product["name"], "", product["source"], "", "```mermaid")
-    if "zones" in product:
+    yield from ("", "## " + product["name"], "", product["source"], "")
+    if product.get("splitByZone"):
+        for name, origins in product["zones"].items():
+            yield from ("### " + name, "", "```mermaid")
+            yield from zoned_map(product, origins)
+            yield from ("```", "")
+    elif "zones" in product:
+        yield "```mermaid"
         yield from zoned_map(product)
+        yield from ("```", "")
     else:
+        yield "```mermaid"
         yield "flowchart TD"
         for key, name in nodes.items():
             yield f'  {key}["{key} · {quoted(name)}"]'
         for start, end, cost, label in product["edges"]:
             arrow = "-->" if cost else "-.->"
             yield f'  {start} {arrow}|"{cost} · {quoted(label)}"| {end}'
-    yield from ("```", "", "### Macierz przejść bezpośrednich", "")
+        yield from ("```", "")
+    yield from ("### Macierz przejść bezpośrednich", "")
     yield from table(["Z ↓ / Do →", *nodes], (
         [start, *(costs.get((start, end), "·") for end in nodes)] for start in nodes
     ))

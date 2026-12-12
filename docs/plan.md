@@ -31,6 +31,7 @@ Użyj osobnego konta testowego, przykładowych danych i pakietu zbudowanego prze
 5. **Archiwum zewnętrzne.** Na nośniku testowym umieść zdjęcie z plikiem XMP, osobny XMP i repozytorium Git. Odznacz plik towarzyszący zdjęciu. Sprawdź, czy zdjęcie również zostało odznaczone. Wyeksportuj plan poza źródłem i potwierdź zachowanie obu wpisów oraz przyczyn pominięcia. Porównaj zawartość nośnika przed próbą i po niej.
 6. **Widoczność skanu.** Przy minimalnej szerokości okna znajdź przycisk „Skanuj Maca” bez przewijania. Sprawdź wynik dla tymczasowej pamięci npm, otwórz kategorię i porównaj ścieżkę z Finderem. Po anulowaniu następnej próby sprawdź oznaczenie poprzedniego wyniku.
 7. **Rozpoznanie zadania.** Na koncie testowym znajdź fikcyjny wpis po fragmencie identyfikatora. Nadaj lokalną nazwę, odśwież i przywróć propozycję. Porównaj oryginalny plik przed i po próbie. W podglądzie AI sprawdź trzy pola i brak ścieżek. Wyjdź przez Esc. Filtr i wybór powinny pozostać bez zmian. Powtórz z VoiceOver.
+8. **Postęp i powrót.** W folderze testowym przygotuj kilka głęboko zagnieżdżonych projektów. Podczas skanu porównaj nazwę z drzewem testowym. W pełnym podglądzie naciśnij Esc i sprawdź, czy nazwa znika, a ostatni udany wynik zostaje. Podczas kolejnego pomiaru w tle sprawdź dostępność listy i wybierz „Pokaż skan”. Powtórz z włączonym ograniczeniem ruchu i z VoiceOver. Czytnik powinien umożliwiać odczyt nazwy na żądanie bez przerywania użytkownikowi przy każdym odświeżeniu.
 
 ## Projekt rozpoznawania zdarzeń
 

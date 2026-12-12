@@ -2,7 +2,7 @@
 
 **Ile miejsca można odzyskać na Macu?** MyCleanMacTool pokazuje, ile zajmują pamięci podręczne i pliki kompilacji. Osobny wykres pomaga sprawdzić, co zmieniło się od ostatniej instalacji zależności lub kompilacji projektu.
 
-**0.7.0 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Pomiary zostają na Macu. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
+**0.8.0 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Pomiary zostają na Macu. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
 
 [Stan prac](docs/tematy.md) · [Wyniki CI](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) · [Scenariusze testowe](docs/plan.md) · [Zgłoszenia na GitHubie](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
@@ -19,9 +19,10 @@ open .build/MyCleanMacTool.app
 
 ## Pierwszy skan
 
-1. Wybierz **Skanuj Maca** w pierwszej zakładce **Auto Care** albo w przewodniku **Dostępy**. Możesz pominąć chronione foldery. Jeśli skan już trwa, przycisk dołączy do tego pomiaru.
-2. **Pokaż wszystkie** otwiera listę największych folderów ze wszystkich kategorii, od największego. Kliknij jedną kategorię, żeby sprawdzić, co trzeba będzie pobrać lub zbudować ponownie. Ikona folderu otwiera lokalizację w Finderze.
-3. Po instalacji zależności w projekcie testowym ponów skan. W **Zajętości dysku** porównaj odczyty bez zmiany zakresu.
+1. Wybierz **Skanuj Maca** w pierwszej zakładce **Auto Care** albo w przewodniku **Dostępy**. Możesz pominąć chronione foldery. Jeśli skan już trwa, **Pokaż skan** otworzy bieżący pomiar.
+2. Obserwuj nazwę bieżącego katalogu. Animacja sygnalizuje pracę. Pełnej liczby plików jeszcze nie znamy. **Anuluj** lub **Esc** przerywa skan w pełnym podglądzie i zachowuje ostatni udany wynik.
+3. **Największe foldery** otwiera listę największych folderów ze wszystkich kategorii, od największego. Kliknij jedną kategorię, żeby sprawdzić, co trzeba będzie pobrać lub zbudować ponownie. Ikona folderu otwiera lokalizację w Finderze.
+4. Po instalacji zależności w projekcie testowym ponów skan. W **Zajętości dysku** porównaj odczyty bez zmiany zakresu.
 
 **Potencjalnie do odzyskania** to suma miejsca zajmowanego przez rozpoznane pliki w sprawdzonych folderach. Na wynik wpływają współdzielone bloki APFS i odtwarzanie pamięci podręcznej przez aplikacje. Rozmiary całych projektów, zależności `node_modules` oraz obrazu Docker Desktop sprawdzisz osobno w **Projektach**.
 
@@ -87,7 +88,9 @@ Drugie polecenie sprawdza niezależny [prototyp wymiany notatek](docs/agenci.md)
 
 ## Badania interfejsu
 
-[Mapa przejść i 23 scenariusze](docs/przejscia.md) porównują Auto Care z poprzednią wersją i zaobserwowanymi ścieżkami w Smart Care. [Mapa Autostartu](docs/autostart-przejscia.md) obejmuje 19 scenariuszy, w tym rezygnację z wysyłki. [Audyt macOS](docs/audyt-macos.md) łączy zalecenia Apple z konkretnymi zmianami w kodzie. [Matryca funkcji](docs/konkurencja.md) obejmuje osiem kolejnych narzędzi. [Metoda audytu](.agents/skills/myclean-ux/SKILL.md) opisuje aktualizację po zmianie interfejsu. Testy sprawdzają spójność modelu i dokumentacji. Odnalezienie przycisku bez podpowiedzi wymaga osobnego testu z użytkownikiem.
+[Projekt nawigacji macOS](docs/projekt-macos.md) opisuje wszystkie widoki. W 0.8.0 wdrożono pierwszą część projektu. Auto Care ma osobne widoki startu, skanu i wyniku. Na pasku bocznym kliknij zajętość dysku, aby przejść do historii zmian.
+
+[Mapa przejść i 27 scenariuszy](docs/przejscia.md) porównują Auto Care z poprzednimi wersjami i zaobserwowanymi ścieżkami w Smart Care. [Mapa Autostartu](docs/autostart-przejscia.md) obejmuje 19 scenariuszy, w tym rezygnację z wysyłki. [Audyt macOS](docs/audyt-macos.md) łączy zalecenia Apple z konkretnymi zmianami w kodzie. [Matryca funkcji](docs/konkurencja.md) obejmuje osiem kolejnych narzędzi. [Metoda audytu](.agents/skills/myclean-ux/SKILL.md) opisuje aktualizację po zmianie interfejsu. Testy sprawdzają spójność modelu i dokumentacji. Odnalezienie przycisku bez podpowiedzi wymaga osobnego testu z użytkownikiem.
 
 ## Dalsza lektura
 

@@ -6,7 +6,7 @@
 
 MyCleanMacTool mierzy zajętość dysku i pokazuje, które katalogi zmieniły rozmiar. Przy pierwszym uruchomieniu otwiera **Dostępy**. Pomiary dysku i dostępnych folderów ruszają w tle. Dodatkowe zakresy można sprawdzić pojedynczo, pominąć albo włączyć później. Przycisk **Skanuj Maca** prowadzi do **Auto Care** z szacunkiem miejsca do odzyskania. W **Zajętości dysku** można sprawdzić historię zmian. W **Archiwum** można przygotować plan bez zmiany plików.
 
-Z poziomu wyniku można otworzyć kategorię albo użyć **Pokaż wszystkie**. Lista łączy do 30 największych folderów z każdej kategorii. Gdy pomiar obejmuje więcej pozycji, panel wskazuje liczbę pokazanych i łączną liczbę folderów. Ponowienie pozostawia wcześniejszy szacunek do czasu zakończenia skanu. [Mapa przejść](przejscia.md) rozróżnia uruchomienie na żądanie i w tle.
+Z poziomu wyniku można otworzyć kategorię albo użyć **Największe foldery**. Lista łączy do 30 największych folderów z każdej kategorii. Gdy pomiar obejmuje więcej pozycji, panel wskazuje liczbę pokazanych i łączną liczbę folderów. Ponowienie pokazuje ostatni szacunek pod nazwą bieżącego katalogu. Automatyczny skan przy gotowym wyniku zostawia listę na ekranie. Nazwa folderu jest wtedy w górnym pasku. [Mapa przejść](przejscia.md) rozróżnia uruchomienie na żądanie i w tle.
 
 W [Autostarcie](autostart.md) użytkownik może sprawdzić, co wywołuje zadanie w tle. Proponowaną nazwę da się zastąpić własną bez edycji konfiguracji systemu. Wyjaśnienie AI dotyczy tylko wybranego wpisu. Zawsze można wrócić do listy bez udostępniania danych.
 
@@ -34,7 +34,9 @@ Pytanie **„Co chcesz sprawdzić?”** jest dostępne w ustawieniach skanu. Obe
 
 **Przykład przerwanego startu.** Wybrano Maca, iCloud i pocztę. Mac gotowy, iCloud offline, autoryzacja skrzynki anulowana. Przycisk „Sprawdź Maca” uruchamia jeden odczyt. Raport zachowuje dwa pozostałe wiersze z akcjami „Ponów” i „Połącz później”. Nie wyświetla „0 GB” dla żadnego z nich.
 
-## Docelowe okno i nawigacja
+## Nawigacja
+
+[Projekt macOS](projekt-macos.md) określa kolejne etapy dla działającej aplikacji. Poniższy szerszy wariant zakłada również integrację kont i agentów.
 
 Stały lewy pasek zawiera **Auto Care, Zmiany, Dysk, Autostart, Konta, Agentów, Plan i Historię**. U dołu są Reguły i Ustawienia. Górna belka zachowuje wolumen lub konto, zakres czasu, stan pomiaru i wyszukiwarkę. Środek służy do porównywania wyników. Po prawej otwiera się inspektor zaznaczonej pozycji. W wąskim oknie szczegół zajmuje miejsce listy, a powrót zachowuje filtr, sortowanie i zaznaczenie. Menu na pasku macOS pokazuje tylko zapas, ostatnią istotną zmianę, stan obserwacji i pauzę.
 
