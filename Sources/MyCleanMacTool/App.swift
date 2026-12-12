@@ -97,6 +97,7 @@ struct Heading: View {
 enum Page: String, CaseIterable {
   case overview = "Przegląd dysku"
   case monitor = "Monitoring ciągły"
+  case development = "Projekty i narzędzia"
   case folders = "Eksplorator folderów"
   case diagnostics = "Diagnostyka zmian"
   case archive = "Zewnętrzne archiwum"
@@ -105,6 +106,7 @@ enum Page: String, CaseIterable {
     switch self {
     case .overview: "square.grid.2x2"
     case .monitor: "waveform.path.ecg"
+    case .development: "chevron.left.forwardslash.chevron.right"
     case .folders: "folder"
     case .diagnostics: "stethoscope"
     case .archive: "externaldrive"
@@ -194,6 +196,7 @@ struct Shell: View {
               switch page {
               case .overview: Dashboard(hours: $hours, page: $page)
               case .monitor: TimelineViewScreen(hours: $hours)
+              case .development: DevScreen(page: $page)
               case .folders: Browser()
               case .diagnostics: Diagnostics()
               case .archive: ArchiveScreen()
@@ -217,7 +220,7 @@ struct Shell: View {
           Spacer()
           if let s = m.live { Text("Wolne \(bytes(s.free)) z \(bytes(s.total))") }
           Divider().frame(height: 12)
-          Text("Wersja 0.1.0")
+          Text("Wersja 0.2.0")
         }.small().padding(.horizontal, 16).frame(height: 32).background(Color.side)
       }
     }.frame(minWidth: 1050, minHeight: 660).background(Color.canvas).ignoresSafeArea(

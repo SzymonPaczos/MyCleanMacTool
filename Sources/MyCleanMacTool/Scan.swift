@@ -45,7 +45,7 @@ enum Scanner {
 
   // Physical traversal with no change to the process working directory.
   static func scan(
-    _ path: String, archive: Bool = false,
+    _ path: String, archive: Bool = false, development: Bool = false,
     progress: (Int) -> Void = { _ in }
   ) throws -> (Report, Archive?) {
     var root = stat()
@@ -54,6 +54,7 @@ enum Scanner {
     }
     let uuid = try volume(path)
     var report = Report(path: path, volume: uuid)
+    var projects = DevIndex()
     var groups = [String: Entry]()
     var seen = Set<ino_t>()
     var items = [Proposal]()
@@ -80,10 +81,16 @@ enum Scanner {
       }
       n += 1
       if n % 512 == 0 { try Task.checkCancellation() }
-      if n % 10000 == 0 { progress(n) }
+      if n % 50000 == 0 { progress(n) }
       let node = ptr.pointee
       let kind = Int32(node.fts_info)
-      if kind == FTS_DP { continue }
+      let depth = Int(node.fts_level)
+      if kind == FTS_DP {
+        if development {
+          projects.leave(depth, path: node.fts_path, bytes: report.bytes, files: report.files)
+        }
+        continue
+      }
       if [FTS_DNR, FTS_ERR, FTS_NS, FTS_DC].contains(kind) {
         let reason =
           String(cString: node.fts_path) + " • " + String(cString: strerror(node.fts_errno))
@@ -96,6 +103,10 @@ enum Scanner {
         continue
       }
       if node.fts_level == 1 { top = String(cString: node.fts_path) }
+      let name = node.fts_path.advanced(by: Int(node.fts_pathlen) - Int(node.fts_namelen))
+      if development && kind == FTS_D {
+        projects.enter(depth, name: String(cString: name), bytes: report.bytes, files: report.files)
+      }
       if info.st_dev != root.st_dev || info.st_flags & UInt32(SF_DATALESS) != 0 {
         if kind == FTS_D { fts_set(stream, ptr, FTS_SKIP) }
         skip("Inny wolumen lub dane zdalne • " + String(cString: node.fts_path))
@@ -136,6 +147,7 @@ enum Scanner {
       }
       guard kind == FTS_F else { continue }
       if info.st_nlink > 1 && !seen.insert(info.st_ino).inserted { continue }
+      if development { projects.file(depth, path: node.fts_path, name: name, info: info) }
       let bytes = Int64(info.st_blocks) * 512
       report.bytes += bytes
       report.files += 1
@@ -150,6 +162,7 @@ enum Scanner {
     report.entries = Array(
       groups.values.sorted { $0.bytes == $1.bytes ? $0.path < $1.path : $0.bytes > $1.bytes }
         .prefix(100))
+    if development { report.development = projects.result() }
     if archive {
       let photos = Set(
         items.compactMap { item -> String? in

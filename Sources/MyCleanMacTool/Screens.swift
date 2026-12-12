@@ -187,8 +187,6 @@ struct Browser: View {
 
 struct Diagnostics: View {
   @EnvironmentObject var m: Monitor
-  @State var details = "Trwa odczyt…"
-  @State var pick = 0
   var body: some View {
     Heading("Diagnostyka zmian", "Porównaj miary macOS i sprawdź, które foldery zmieniły rozmiar.")
     if let s = m.live {
@@ -204,44 +202,11 @@ struct Diagnostics: View {
           "Na wykresie używamy pojemności pomniejszonej o bieżące wolne miejsce. System może udostępnić więcej na ważny zapis. Różnica nie jest obietnicą odzysku ani miarą samych migawek."
         ).small()
         Divider()
-        Text(details).font(face(12)).textSelection(.enabled)
-        Text(
-          "Migawki mogą utrzymywać usunięte bloki. Rozmiar pamięci wymiany dotyczy całego systemu. Samo ich występowanie nie dowodzi przyczyny zmiany."
-        ).small()
-        Button("Odśwież diagnostykę") {
-          m.tick()
-          pick += 1
-        }
-      }.task(id: pick) {
-        let task = Task.detached(priority: .utility) { () -> String in
-          let p = Process()
-          let pipe = Pipe()
-          p.executableURL = URL(fileURLWithPath: "/usr/bin/tmutil")
-          p.arguments = ["listlocalsnapshots", "/"]
-          p.standardOutput = pipe
-          p.standardError = FileHandle.nullDevice
-          var text = "Migawki lokalne • odczyt niedostępny"
-          if (try? p.run()) != nil {
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            p.waitUntilExit()
-            if p.terminationStatus == 0 {
-              let list = String(decoding: data, as: UTF8.self).split(separator: "\n").filter {
-                $0.hasPrefix("com.apple.TimeMachine.")
-              }
-              text = "Lokalne migawki Time Machine • \(list.count)"
-              if let last = list.sorted().last { text += "\n\(last)" }
-            }
-          }
-          var mem = xsw_usage()
-          var size = MemoryLayout<xsw_usage>.size
-          if sysctlbyname("vm.swapusage", &mem, &size, nil, 0) == 0 {
-            text += "\nW użyciu w pamięci wymiany • \(bytes(Int64(mem.xsu_used)))"
-          }
-          return text
-        }
-        details = await task.value
+        equation("Pamięć wymiany", s.swap.map { bytes($0) } ?? "—")
+        Button("Odśwież diagnostykę") { m.tick() }
       }
     }
+    BackupsPanel()
     Panel("Ostatni skan folderów", "folder") {
       if let snap = m.snapshots.last, snap.reports.map(\.path) == m.paths {
         let base = m.snapshots.dropLast().last

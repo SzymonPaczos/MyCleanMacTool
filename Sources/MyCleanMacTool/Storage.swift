@@ -52,6 +52,7 @@ struct Report: Codable, Identifiable {
   var skipped = 0
   var errors = [String]()
   var entries = [Entry]()
+  var development: [DevGroup]?
   var id: String { path }
   var name: String { (path as NSString).lastPathComponent }
 }

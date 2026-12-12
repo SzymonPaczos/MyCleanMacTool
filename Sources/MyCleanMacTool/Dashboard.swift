@@ -242,7 +242,7 @@ struct Dashboard: View {
         }
         Spacer(minLength: 0)
         HStack {
-          Button("Wybierz foldery") { page = .settings }
+          Button("Projekty i narzędzia") { page = .development }
           if !m.paths.isEmpty {
             Button("Zmierz ponownie") { m.scan(.watch, roots: m.paths) }.disabled(m.running != nil)
           }
@@ -251,22 +251,38 @@ struct Dashboard: View {
       Panel("Niewyjaśniona część zmian", "questionmark.circle") {
         let remainder = old.flatMap { before in new?.residual(from: before) }
         let growth = old.flatMap { before in new.map { $0.sample.used - before.sample.used } }
+        let partial =
+          new?.reports.contains { $0.skipped > 0 } == true
+          || old?.reports.contains { $0.skipped > 0 } == true
+        let visible = old.flatMap { a in
+          new.map { b in
+            b.reports.reduce(Int64(0)) { $0 + $1.bytes }
+              - a.reports.reduce(Int64(0)) { $0 + $1.bytes }
+          }
+        }
         Text(
-          remainder == nil ? "Czekamy na porównywalne odczyty" : "Bilans między skanami folderów"
+          partial
+            ? "Niepełny zakres • widoczne pliki"
+            : remainder == nil
+              ? "Czekamy na porównywalne odczyty" : "Bilans między skanami folderów"
         )
         .font(face(11, .semibold)).foregroundStyle(Color.amber).padding(.horizontal, 8).padding(
           .vertical, 4
         ).box(.amber.opacity(0.1), radius: 4)
         VStack(spacing: 9) {
           equation("Zmiana zajętości", delta(growth))
-          equation("W folderach", delta(remainder.flatMap { r in growth.map { $0 - r } }), .gold)
+          equation(
+            partial ? "Widoczna część" : "W folderach",
+            delta(partial ? visible : remainder.flatMap { r in growth.map { $0 - r } }), .gold)
           Divider()
           equation("Niewyjaśnione", delta(remainder), .amber)
         }.padding(12).box(.black.opacity(0.24), radius: 6)
         Text(
-          remainder == nil
-            ? "Potrzebne są dwa pełne skany tych samych folderów. Pominięte dane sprawdzisz w diagnostyce."
-            : "Różnica może wynikać z zapisów poza obserwowanymi folderami lub współdzielonych bloków APFS."
+          partial
+            ? "Część ścieżek była niedostępna. Zmiana widocznej części może wynikać z różnego zakresu skanów. Sprawdź diagnostykę."
+            : remainder == nil
+              ? "Potrzebne są dwa pełne skany tych samych folderów. Pominięte dane sprawdzisz w diagnostyce."
+              : "Różnica może wynikać z zapisów poza obserwowanymi folderami lub współdzielonych bloków APFS."
         ).small().lineSpacing(3)
           .padding(10).box(.white.opacity(0.02), radius: 6).overlay(alignment: .leading) {
             Color.amber.frame(width: 2)

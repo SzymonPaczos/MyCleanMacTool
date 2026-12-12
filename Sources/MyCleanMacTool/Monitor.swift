@@ -35,6 +35,11 @@ final class Monitor: ObservableObject {
       ? FileManager.default.temporaryDirectory.appendingPathComponent("MyCleanPreview")
       : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("MyCleanMacTool")
+    if !prefs.bool(forKey: "configured") {
+      prefs.set([Self.home], forKey: "roots")
+      prefs.set(true, forKey: "recording")
+      prefs.set(true, forKey: "configured")
+    }
     configured = prefs.bool(forKey: "configured")
     recording = prefs.bool(forKey: "recording") && configured
     paths = prefs.stringArray(forKey: "roots") ?? []
@@ -151,7 +156,8 @@ final class Monitor: ObservableObject {
         }
         progress(0)
         do {
-          let result = try Scanner.scan(path, archive: job == .archive, progress: progress)
+          let result = try Scanner.scan(
+            path, archive: job == .archive, development: job == .watch, progress: progress)
           reports.append(result.0)
           plan = result.1
         } catch {

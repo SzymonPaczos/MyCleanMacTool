@@ -64,7 +64,7 @@ struct Setup: View {
         ).small()
       }.padding(.vertical, 32).frame(width: 640).frame(maxWidth: .infinity)
     }.onAppear {
-      chosen = m.configured ? m.paths : Array(m.suggestions.prefix(2))
+      chosen = m.configured ? m.paths : [Monitor.home]
       record = !m.configured || m.recording
     }
   }
@@ -103,24 +103,33 @@ struct Roots: View {
   @Binding var selected: [String]
   var body: some View {
     Panel("Obserwowane foldery", "folder") {
-      ForEach(m.suggestions + selected.filter { !m.suggestions.contains($0) }, id: \.self) { path in
-        Toggle(
-          isOn: Binding(
-            get: { selected.contains(path) },
-            set: { value in
-              if value { add(path) } else { selected.removeAll { $0 == path } }
-            })
-        ) {
-          Text(short(path)).lineLimit(1).truncationMode(.middle).help(path)
+      Toggle(
+        "Cały katalog domowy wraz z ukrytymi folderami",
+        isOn: Binding(
+          get: { selected == [Monitor.home] },
+          set: { selected = $0 ? [Monitor.home] : [] }
+        ))
+      if selected != [Monitor.home] {
+        ForEach(m.suggestions + selected.filter { !m.suggestions.contains($0) }, id: \.self) {
+          path in
+          Toggle(
+            isOn: Binding(
+              get: { selected.contains(path) },
+              set: { value in
+                if value { add(path) } else { selected.removeAll { $0 == path } }
+              })
+          ) {
+            Text(short(path)).lineLimit(1).truncationMode(.middle).help(path)
+          }
+        }
+        HStack {
+          Button("Dodaj folder…") { if let path = m.choose() { add(path) } }
+          Spacer()
+          Text("\(selected.count) wybrano").small()
         }
       }
-      HStack {
-        Button("Dodaj folder…") { if let path = m.choose() { add(path) } }
-        Spacer()
-        Text("\(selected.count) wybrano").small()
-      }
       Text(
-        "Zapisujemy lokalnie rozmiary i ścieżki największych pozycji. Duże drzewa plików wydłużają skan. Wybierz tylko potrzebne foldery."
+        "Zapisujemy lokalnie rozmiary i ścieżki największych pozycji. Rozpoznajemy worktree po krótkim pliku .git. System może poprosić o dostęp do chronionych folderów. Braki widać w diagnostyce."
       ).small().fixedSize(horizontal: false, vertical: true)
     }
   }
