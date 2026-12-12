@@ -16,6 +16,8 @@ Polecenie `swift test` uruchamia testy pakietu. Pojedynczy zestaw można wybrać
 
 [Test eksportu](../tests/MyCleanMacToolTests/ArchiveExportTests.swift) sprawdza odrzucenie zapisu w źródle i ochronę istniejących plików. [Test układu](../tests/MyCleanMacToolTests/LayoutTests.swift) mierzy widoki z danymi przykładowymi bez otwierania okna. Oba zestawy uruchamia również [konfiguracja CI](../.github/workflows/macos.yml).
 
+[Graf przejść](przejscia.json) jest ręcznym modelem ścieżek. Po zmianie nawigacji zaktualizuj stany i drogi, uruchom `python3 -B scripts/ux_flows.py` i przejrzyj [wygenerowane mapy](przejscia.md). Polecenia `python3 -B tests/test_ux_flows.py` i `python3 -B scripts/ux_flows.py --check` wykrywają błędy grafu i rozbieżności dokumentacji. Faktyczne zachowanie okna wymaga osobnej próby.
+
 ## Próby ręczne na macOS
 
 Użyj osobnego konta testowego, przykładowych danych i pakietu zbudowanego przez `./scripts/build.sh debug`. Zanotuj wersję systemu, wersję aplikacji, zakres i wynik każdej próby. Do zgłoszenia wystarczą kroki odtworzenia i zaobserwowane zachowanie.
@@ -25,7 +27,7 @@ Użyj osobnego konta testowego, przykładowych danych i pakietu zbudowanego prze
 3. **Zmiana zakresu.** Cofnij zgodę na obserwowany folder. Sprawdź, czy brak odczytu nie pojawia się jako zwolnione miejsce. Po zainstalowaniu kompilacji z innym podpisem sprawdź, czy poprzednio włączone zakresy czekają na potwierdzenie.
 4. **Przyrost w projekcie.** Wybierz dostępny folder testowy. Po pierwszym skanie dodaj plik do zagnieżdżonego `node_modules` i ponów skan. Sprawdź pojedyncze ujęcie zmiany w kategorii oraz niezależny wynik całego wolumenu.
 5. **Archiwum zewnętrzne.** Na nośniku testowym umieść zdjęcie z plikiem XMP, osobny XMP i repozytorium Git. Odznacz plik towarzyszący zdjęciu. Sprawdź, czy zdjęcie również zostało odznaczone. Wyeksportuj plan poza źródłem i potwierdź zachowanie obu wpisów oraz przyczyn pominięcia. Porównaj zawartość nośnika przed próbą i po niej.
-6. **Widoczność skanu.** Przy minimalnej szerokości okna znajdź przycisk „Skanuj Maca” bez przewijania. Sprawdź wynik dla tymczasowej pamięci npm, rozwiń wiersz i porównaj ścieżkę z Finderem. Po anulowaniu następnej próby sprawdź oznaczenie poprzedniego wyniku.
+6. **Widoczność skanu.** Przy minimalnej szerokości okna znajdź przycisk „Skanuj Maca” bez przewijania. Sprawdź wynik dla tymczasowej pamięci npm, otwórz kategorię i porównaj ścieżkę z Finderem. Po anulowaniu następnej próby sprawdź oznaczenie poprzedniego wyniku.
 
 ## Projekt rozpoznawania zdarzeń
 

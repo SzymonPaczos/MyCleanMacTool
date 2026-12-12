@@ -2,7 +2,7 @@
 
 **Ile miejsca można odzyskać na Macu?** MyCleanMacTool pokazuje, ile zajmują pamięci podręczne i pliki kompilacji. Osobny wykres pomaga sprawdzić, co zmieniło się od ostatniej instalacji zależności lub kompilacji projektu.
 
-**0.5.0 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Pomiary zostają na Macu. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
+**0.6.0 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Pomiary zostają na Macu. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
 
 [Stan prac](docs/tematy.md) · [Wyniki CI](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) · [Scenariusze testowe](docs/plan.md) · [Zgłoszenia na GitHubie](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
@@ -19,11 +19,11 @@ open .build/MyCleanMacTool.app
 
 ## Pierwszy skan
 
-1. Kliknij **Skanuj Maca** w prawym górnym rogu **Przeglądu** lub w przewodniku **Dostępy**. Możesz pominąć chronione foldery. Skan korzysta z aktualnego zakresu.
-2. Rozwiń kategorię pod wynikiem. Zobaczysz największe foldery oraz informację, co trzeba będzie pobrać lub zbudować ponownie. Ikona folderu pokazuje lokalizację w Finderze.
-3. Wybierz **Szczegóły zajętości i wykres**, aby zobaczyć zmiany w czasie. Po zainstalowaniu zależności w projekcie testowym ponów skan bez zmiany zakresu i porównaj odczyty w **Zajętości dysku**.
+1. Wybierz **Skanuj Maca** w pierwszej zakładce **Auto Care** albo w przewodniku **Dostępy**. Możesz pominąć chronione foldery. Jeśli skan już trwa, przycisk dołączy do tego pomiaru.
+2. **Pokaż wszystkie** otwiera listę największych folderów ze wszystkich kategorii, od największego. Kliknij jedną kategorię, żeby sprawdzić, co trzeba będzie pobrać lub zbudować ponownie. Ikona folderu otwiera lokalizację w Finderze.
+3. Po instalacji zależności w projekcie testowym ponów skan. W **Zajętości dysku** porównaj odczyty bez zmiany zakresu.
 
-**Potencjalnie do odzyskania** to suma miejsca zajmowanego przez rozpoznane pliki w sprawdzonych folderach. Na wynik wpływają współdzielone bloki APFS i odtwarzanie pamięci podręcznej przez aplikacje. Rozmiary całych projektów, zależności `node_modules` oraz obrazu Docker Desktop sprawdzisz osobno w **Projektach i narzędziach**.
+**Potencjalnie do odzyskania** to suma miejsca zajmowanego przez rozpoznane pliki w sprawdzonych folderach. Na wynik wpływają współdzielone bloki APFS i odtwarzanie pamięci podręcznej przez aplikacje. Rozmiary całych projektów, zależności `node_modules` oraz obrazu Docker Desktop sprawdzisz osobno w **Projektach**.
 
 Podczas pracy aplikacji pomiar wolumenu odbywa się co minutę, a skan folderów domyślnie co 15 minut. Zamknięcie okna pozostawia aplikację na pasku menu. Monitoring można wstrzymać lub zakończyć aplikację.
 
@@ -68,11 +68,17 @@ Jeden proces łączy okno SwiftUI i menu systemowe. Oba widoki korzystają z teg
 ```sh
 swift test
 python3 -B tests/test_notes.py
+python3 -B tests/test_ux_flows.py
+python3 -B scripts/ux_flows.py --check
 ```
 
 [Testy Swift](tests/MyCleanMacToolTests) obejmują m.in. porównywalność skanów, ponowne otwarcie bazy, dowiązania, zagnieżdżone zależności, utratę dostępu i plan archiwum. Wykorzystują katalogi tymczasowe i odczyt rzeczywistej pojemności wolumenu. Zachowanie systemowych okien zgód wymaga osobnej [próby na macOS](docs/plan.md#próby-ręczne-na-macos).
 
 Drugie polecenie sprawdza niezależny [prototyp wymiany notatek](docs/agenci.md). Wymaga Pythona 3.9 lub nowszego.
+
+## Badania interfejsu
+
+[Mapa przejść i 23 scenariusze](docs/przejscia.md) porównują Auto Care z poprzednią wersją i zaobserwowanymi ścieżkami w Smart Care. [Matryca funkcji](docs/konkurencja.md) obejmuje osiem kolejnych narzędzi. [Metoda audytu](.agents/skills/myclean-ux/SKILL.md) opisuje aktualizację po zmianie interfejsu. Testy sprawdzają spójność modelu i dokumentacji. Odnalezienie przycisku bez podpowiedzi wymaga osobnego testu z użytkownikiem.
 
 ## Dalsza lektura
 

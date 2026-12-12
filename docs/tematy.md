@@ -2,17 +2,17 @@
 
 [Uruchomienie](../README.md) · [Plan weryfikacji](plan.md) · [GitHub Issues](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
-**[0.5.0](https://github.com/SzymonPaczos/MyCleanMacTool/commit/033acf0) · macOS 14+ · wersja testowa**
+**[0.6.0](https://github.com/SzymonPaczos/MyCleanMacTool/commit/616a2f9) · macOS 14+ · wersja testowa**
 
-Weryfikacja lokalna obejmuje 55 testów Swift, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
+Weryfikacja lokalna obejmuje 60 testów Swift, 5 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
 
-**Ile miejsca można odzyskać i na czym?** W Przeglądzie użytkownik uruchamia skan, odczytuje szacunek i rozwija największą kategorię. Widok **Zajętość dysku** odpowiada na drugie pytanie o to, co zmieniło się między pomiarami, np. po instalacji zależności i kompilacji projektu.
+**Ile miejsca można odzyskać i na czym?** W Auto Care użytkownik uruchamia skan, odczytuje szacunek i otwiera największą kategorię lub ranking folderów. Widok **Zajętość dysku** odpowiada na drugie pytanie o to, co zmieniło się między pomiarami, np. po instalacji zależności i kompilacji projektu.
 
 ## Co działa i jak to sprawdzić
 
 | Obszar | Dostępne w aplikacji | Następna próba |
 |---|---|---|
-| [Skan miejsca do odzyskania](../Sources/MyCleanMacTool/Recovery.swift) | Przycisk „Skanuj Maca” w Przeglądzie i przewodniku dostępów. Wynik pokazuje rozpoznane pamięci podręczne i pliki kompilacji od największej kategorii. Rozwinięcie odsłania ścieżki i skutki usunięcia. [Testy](../tests/MyCleanMacToolTests/RecoveryTests.swift) obejmują nakładające się katalogi i wykluczenia. | Przy minimalnym rozmiarze okna sprawdzić, czy nowy użytkownik bez wskazówek znajduje skan i potrafi wskazać największe źródło. Na danych testowych porównać szacunek z faktyczną zmianą wolnego miejsca w APFS. |
+| [Skan miejsca do odzyskania](../Sources/MyCleanMacTool/Recovery.swift) | Przycisk „Skanuj Maca” w Auto Care i przewodniku dostępów. Wynik pokazuje rozpoznane pamięci podręczne i pliki kompilacji od największej kategorii. Panel boczny pokazuje ścieżki i skutki usunięcia. „Pokaż wszystkie” łączy największe foldery z każdej kategorii. [Testy](../tests/MyCleanMacToolTests/RecoveryTests.swift) obejmują nakładające się katalogi i wykluczenia. | Przy minimalnym rozmiarze okna sprawdzić, czy nowy użytkownik bez wskazówek znajduje skan i potrafi wskazać największe źródło. Na danych testowych porównać szacunek z faktyczną zmianą wolnego miejsca w APFS. |
 | [Dostępy #3](https://github.com/SzymonPaczos/MyCleanMacTool/issues/3) | Monitoring dostępnej części katalogu domowego rusza przy pierwszym uruchomieniu. Przewodnik pokazuje 14 zakresów i osobne opcje dla PhotoKit, pełnego dostępu oraz testu wolumenu. Utrata dostępu wstrzymuje automatyczne próby. | Na koncie testowym sprawdzić odmowę w oknie macOS, powrót z ustawień i cofnięcie zgody po aktualizacji. Testy automatyczne symulują te zdarzenia. |
 | [Historia dysku #4](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) | Widok Zajętość dysku pokazuje wolne miejsce, szacunek macOS dla ważnych zapisów i do trzech wahań do zbadania. Wykres zachowuje przerwy w pomiarach. Dostępna jest tabela próbek. | Zmierzyć obciążenie i przyrost bazy w spoczynku oraz podczas kompilacji. Sprawdzić ciągłość historii po uśpieniu. |
 | [Diagnostyka projektów #5](https://github.com/SzymonPaczos/MyCleanMacTool/issues/5) | Skaner rozpoznaje m.in. obraz Docker Desktop, pamięć npm, zależności i katalogi robocze Git. [Bilans](pomiary.md) wymaga porównywalnych skanów. Statystyki silnika Docker są pokazywane oddzielnie. | Odtworzyć dwa przeciwstawne zdarzenia o niewielkim saldzie. Sprawdzić, czy brak próbki i odmowa dostępu pozostają widoczne w analizie. |
@@ -25,6 +25,8 @@ Weryfikacja lokalna obejmuje 55 testów Swift, 5 testów prototypu notatek i bud
 - **Granica zapisu.** Skaner pozostawia pliki na miejscu. Historia zostaje na Macu. Zaznaczenie w archiwum zmienia plan. Rozmiar zaznaczonych plików nie przesądza o możliwym odzysku miejsca.
 
 ## Sprawdzenie interfejsu
+
+[Porównanie ścieżek](przejscia.md) obejmuje 23 scenariusze. W obu wersjach własnej aplikacji wystarcza jedno polecenie skanu. Od 0.6.0 jedno kliknięcie prowadzi też do rankingu folderów ze wszystkich kategorii. [Matryca funkcji konkurencji](konkurencja.md) i [narzędzia do audytu](narzedzia-ux.md) pomagają zaplanować dalsze testy. Następna próba ma sprawdzić, czy użytkownik bez podpowiedzi znajduje największy folder i wyjaśnia konsekwencje jego usunięcia.
 
 Po wdrożeniu trzech widoków z prototypu Claude Design rozdzielono skan i historię dysku. [Test układu](../tests/MyCleanMacToolTests/LayoutTests.swift) sprawdza wymiary czterech ekranów w jasnym i ciemnym motywie przy dwóch szerokościach okna. Pozostaje przejść całą ścieżkę klawiaturą i z VoiceOver w działającej aplikacji.
 

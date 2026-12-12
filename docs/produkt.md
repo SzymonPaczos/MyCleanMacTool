@@ -4,7 +4,9 @@
 
 ## Zakres bieżącej aplikacji
 
-MyCleanMacTool mierzy zajętość dysku i pokazuje, które katalogi zmieniły rozmiar. Przy pierwszym uruchomieniu otwiera **Dostępy**. Pomiary dysku i dostępnych folderów ruszają w tle. Dodatkowe zakresy można sprawdzić pojedynczo, pominąć albo włączyć później. Przycisk **Skanuj Maca** prowadzi do **Przeglądu** z szacunkiem miejsca do odzyskania. W **Zajętości dysku** można sprawdzić historię zmian. W **Archiwum zewnętrznym** można przygotować plan bez zmiany plików.
+MyCleanMacTool mierzy zajętość dysku i pokazuje, które katalogi zmieniły rozmiar. Przy pierwszym uruchomieniu otwiera **Dostępy**. Pomiary dysku i dostępnych folderów ruszają w tle. Dodatkowe zakresy można sprawdzić pojedynczo, pominąć albo włączyć później. Przycisk **Skanuj Maca** prowadzi do **Auto Care** z szacunkiem miejsca do odzyskania. W **Zajętości dysku** można sprawdzić historię zmian. W **Archiwum** można przygotować plan bez zmiany plików.
+
+Z poziomu wyniku można otworzyć kategorię albo użyć **Pokaż wszystkie**. Lista łączy do 30 największych folderów z każdej kategorii. Gdy pomiar obejmuje więcej pozycji, panel wskazuje liczbę pokazanych i łączną liczbę folderów. Ponowienie pozostawia wcześniejszy szacunek do czasu zakończenia skanu. [Mapa przejść](przejscia.md) rozróżnia uruchomienie na żądanie i w tle.
 
 ## Kierunek rozwoju
 
@@ -21,7 +23,7 @@ Pytanie **„Co chcesz sprawdzić?”** jest dostępne w ustawieniach skanu. Obe
 | Chmury | Sprawdź, co zajmuje limit konta i co jest również na tym Macu. | Wybór usługi i konta. Oddzielny stan lokalnej kopii i dostępu do serwera. |
 | Poczta | Znajdź duże załączniki i sprawdź, gdzie są ich kopie. | Rozróżnienie lokalnych załączników Mail i zdalnej skrzynki. Przed połączeniem widać zakres odczytu. |
 
-**Dalej** otwiera ustawienia tylko zaznaczonych źródeł. **Pomiń na razie** otwiera pusty Przegląd z akcją „Dodaj źródło”. Wybór chmury nie podłącza automatycznie poczty tej samej firmy. Wersja lokalna pokaże przy niegotowych integracjach „W planie” i nie poprosi o dane logowania.
+**Dalej** otwiera ustawienia tylko zaznaczonych źródeł. **Pomiń na razie** otwiera pusty ekran Auto Care z akcją „Dodaj źródło”. Wybór chmury nie podłącza automatycznie poczty tej samej firmy. Wersja lokalna pokaże przy niegotowych integracjach „W planie” i nie poprosi o dane logowania.
 
 1. **Ustaw zakres.** Na jednym ekranie każda wybrana usługa ma stan „Gotowe”, „Wymaga połączenia”, „Brak dostępu”, „Offline” albo „Pominięte”. Uzasadnienie dostępu pojawia się tuż przed odpowiednim oknem systemowym. Anulowanie jednego połączenia nie kasuje innych wyborów.
 2. **Sprawdź gotowe źródła.** Podsumowanie podaje liczbę gotowych źródeł, pominięcia i informację „Pierwszy raport niczego nie usuwa”. Przy zerze gotowych źródeł oferujemy powrót lub pominięcie. Wyniki napływają oddzielnie. Pusty zakres, błąd i zero znalezionych pozycji mają inne komunikaty.
@@ -32,11 +34,11 @@ Pytanie **„Co chcesz sprawdzić?”** jest dostępne w ustawieniach skanu. Obe
 
 ## Docelowe okno i nawigacja
 
-Stały lewy pasek zawiera **Przegląd, Zmiany, Dysk, Konta, Agentów, Plan i Historię**. U dołu są Reguły i Ustawienia. Górna belka zachowuje wolumen lub konto, zakres czasu, stan pomiaru i wyszukiwarkę. Środek służy do porównywania wyników. Po prawej otwiera się inspektor zaznaczonej pozycji. W wąskim oknie szczegół zajmuje miejsce listy, a powrót zachowuje filtr, sortowanie i zaznaczenie. Menu na pasku macOS pokazuje tylko zapas, ostatnią istotną zmianę, stan obserwacji i pauzę.
+Stały lewy pasek zawiera **Auto Care, Zmiany, Dysk, Konta, Agentów, Plan i Historię**. U dołu są Reguły i Ustawienia. Górna belka zachowuje wolumen lub konto, zakres czasu, stan pomiaru i wyszukiwarkę. Środek służy do porównywania wyników. Po prawej otwiera się inspektor zaznaczonej pozycji. W wąskim oknie szczegół zajmuje miejsce listy, a powrót zachowuje filtr, sortowanie i zaznaczenie. Menu na pasku macOS pokazuje tylko zapas, ostatnią istotną zmianę, stan obserwacji i pauzę.
 
 | Widok | Pytanie użytkownika | Zawartość i następna czynność |
 |---|---|---|
-| Przegląd | Czy zmieszczę dzisiejsze zadanie? | Wolne miejsce teraz, rezerwa, ostatnia zmiana i trzy główne przyczyny. Pole „Ile potrzebujesz?” prowadzi do symulacji. |
+| Auto Care | Czy zmieszczę dzisiejsze zadanie? | Wolne miejsce teraz, rezerwa, ostatnia zmiana i trzy główne przyczyny. Pole „Ile potrzebujesz?” prowadzi do symulacji. |
 | Zmiany | Co stało się w nocy? | Wykres wolnego miejsca, pod nim zdarzenia z godziną, kierunkiem, procesem i pewnością. Zaznaczenie przedziału filtruje listę. Dostępny odpowiednik tabelaryczny. |
 | Dysk | Co zajmuje miejsce? | Drzewo lub lista wg projektu, aplikacji i rodzaju danych. Kolumny rozmiaru, alokacji, przyrostu i możliwego odzysku. Osobna grupa dla niewyjaśnionych różnic. |
 | Konta | Gdzie są kopie? | Mac, dostawca, kopia zapasowa, stan synchronizacji i data sprawdzenia. Rozmiar na serwerze ma własną jednostkę rozliczeniową. |
@@ -52,7 +54,7 @@ Stały lewy pasek zawiera **Przegląd, Zmiany, Dysk, Konta, Agentów, Plan i His
 
 ### 1. Nocny spadek o 95,3 GB
 
-Przegląd pokazuje „Od wieczora ubyło 95,3 GB. Umiemy wyjaśnić 64,6 GB”. Kliknięcie pozostałych 30,7 GB otwiera przedział z niepełnymi pomiarami i proponuje włączenie obserwacji wybranych folderów. Brak przypisania zostaje widoczny po odfiltrowaniu znanych zdarzeń. Wykres nie rozkłada brakującej wartości proporcjonalnie między aplikacje.
+Auto Care pokazuje „Od wieczora ubyło 95,3 GB. Umiemy wyjaśnić 64,6 GB”. Kliknięcie pozostałych 30,7 GB otwiera przedział z niepełnymi pomiarami i proponuje włączenie obserwacji wybranych folderów. Brak przypisania zostaje widoczny po odfiltrowaniu znanych zdarzeń. Wykres nie rozkłada brakującej wartości proporcjonalnie między aplikacje.
 
 ### 2. Usunąłem plik, ale nadal nie mam miejsca
 

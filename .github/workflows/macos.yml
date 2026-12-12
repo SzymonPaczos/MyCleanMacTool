@@ -20,5 +20,9 @@ jobs:
         run: swift test
       - name: Test local notes
         run: python3 -B tests/test_notes.py
+      - name: Test UX paths and verify generated documentation
+        run: |
+          python3 -B tests/test_ux_flows.py
+          python3 -B scripts/ux_flows.py --check
       - name: Build and verify signed app
         run: ./scripts/build.sh release
