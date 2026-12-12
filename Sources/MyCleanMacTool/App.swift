@@ -120,6 +120,7 @@ enum Page: String, CaseIterable {
   case development = "Projekty"
   case archive = "Archiwum"
   case folders = "Eksplorator folderów"
+  case startup = "Autostart"
   case monitor = "Monitoring"
   case diagnostics = "Diagnostyka"
   case access = "Dostępy"
@@ -128,6 +129,7 @@ enum Page: String, CaseIterable {
     switch self {
     case .overview: "sparkles"
     case .usage: "chart.xyaxis.line"
+    case .startup: "clock.arrow.circlepath"
     case .monitor: "waveform.path.ecg"
     case .development: "chevron.left.forwardslash.chevron.right"
     case .folders: "folder"
@@ -188,6 +190,7 @@ struct Shell: View {
   @State var page = UserDefaults.standard.bool(forKey: "reviewedAccessV3") ? Page.overview : .access
   @State var hours = 24
   @State var setup = false
+  @AppStorage("sidebarHidden") private var sidebarHidden = false
   @State private var selection: CareSelection?
   var body: some View {
     Group {
@@ -198,17 +201,25 @@ struct Shell: View {
         }.padding(.top, 40)
       } else {
         HStack(spacing: 0) {
-          sidebar
-          Divider()
+          if !sidebarHidden {
+            sidebar
+            Divider()
+          }
           VStack(spacing: 0) {
             topBar
             Divider()
-            content
-            if page != .overview {
+            if page == .startup {
+              StartupScreen(prefs: m.prefs)
+            } else {
+              content
+            }
+            if page != .overview && page != .startup {
               Divider()
               statusBar
             }
-          }.background(page == .overview ? Color.adaptive(0xFFFFFF, 0x050305) : Color.canvas)
+          }.background(
+            page == .overview || page == .startup
+              ? Color.adaptive(0xFFFFFF, 0x050305) : Color.canvas)
         }
       }
     }.frame(minWidth: 1050, minHeight: 660).background(Color.canvas).ignoresSafeArea(
@@ -242,6 +253,7 @@ struct Shell: View {
           AccessReminder(access: m.access, page: $page).padding(.horizontal, 32)
         case .usage:
           Dashboard(hours: $hours, page: $page)
+        case .startup: EmptyView()  // The two panes scroll independently outside this ScrollView.
         case .monitor: TimelineViewScreen(hours: $hours)
         case .development: DevScreen(page: $page)
         case .folders: Browser()
@@ -273,6 +285,15 @@ struct Shell: View {
 
   private var topBar: some View {
     HStack(spacing: 10) {
+      Button {
+        sidebarHidden.toggle()
+      } label: {
+        Image(systemName: "sidebar.left").frame(width: 26, height: 26)
+          .contentShape(Rectangle())
+      }.buttonStyle(.plain)
+        .help(sidebarHidden ? "Pokaż pasek boczny" : "Ukryj pasek boczny")
+        .accessibilityLabel(sidebarHidden ? "Pokaż pasek boczny" : "Ukryj pasek boczny")
+        .keyboardShortcut("s", modifiers: [.control, .command])
       Text(page.rawValue).font(face(14, .semibold))
       if page == .overview {
         if let snap = m.snapshots.last, snap.recovery != nil {
@@ -285,6 +306,7 @@ struct Shell: View {
         }
         Spacer()
         if m.running != nil && !m.recoveryScanning {
+          if m.running == .watch { Text("Skan w tle").font(.caption).foregroundStyle(.secondary) }
           ProgressView().controlSize(.small)
           Button("Anuluj") { m.cancel() }.buttonStyle(.plain)
             .font(face(13)).help("Anuluj trwający skan")
@@ -295,6 +317,11 @@ struct Shell: View {
           .background(CarePalette.pill, in: Capsule())
           .overlay(Capsule().strokeBorder(CarePalette.line))
           .help("Skan nie zmienia plików.")
+      } else if page == .startup {
+        Text("LaunchAgents i LaunchDaemons").foregroundStyle(.secondary).font(.callout)
+        Spacer()
+        Label("Bez zmian w systemie", systemImage: "checkmark.shield")
+          .font(.callout).foregroundStyle(CarePalette.secondary)
       } else {
         Spacer()
         if page != .access {
@@ -307,7 +334,7 @@ struct Shell: View {
             .disabled(m.running == .archive || m.running == .browse)
         }
       }
-    }.padding(.horizontal, 28).frame(height: 52)
+    }.padding(.leading, sidebarHidden ? 94 : 22).padding(.trailing, 28).frame(height: 52)
   }
 
   private var statusBar: some View {
@@ -341,10 +368,14 @@ struct Shell: View {
             Color(0x424045), in: RoundedRectangle(cornerRadius: 7))
         Text("MyCleanMacTool").font(face(14, .semibold)).tracking(-0.2)
       }.padding(.horizontal, 8).padding(.bottom, 20)
-      ForEach(Page.allCases, id: \.self) { item in
-        if item == .monitor { Divider().padding(.horizontal, 8).padding(.vertical, 10) }
-        NavigationItem(item: item, page: $page)
-      }
+      ScrollView {
+        VStack(spacing: 2) {
+          ForEach(Page.allCases, id: \.self) { item in
+            if item == .monitor { Divider().padding(.horizontal, 8).padding(.vertical, 10) }
+            NavigationItem(item: item, page: $page)
+          }
+        }.padding(.horizontal, 2)
+      }.scrollBounceBehavior(.basedOnSize)
       Spacer(minLength: 4)
       Divider()
       HStack(spacing: 8) {

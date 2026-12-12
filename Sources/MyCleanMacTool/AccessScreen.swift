@@ -147,7 +147,7 @@ struct AccessScreen: View {
         Heading("Dostępy", "Sam wybierasz, które foldery uwzględnić. Każdy krok możesz pominąć.")
         Button("Przejdź do Auto Care") { page = .overview }.buttonStyle(.plain)
           .foregroundStyle(Color.actionTint)
-        Button("Skanuj Maca") {
+        Button(m.running == .watch ? "Pokaż trwający skan" : "Skanuj Maca") {
           page = m.paths.isEmpty ? .settings : .overview
           if !m.paths.isEmpty { m.scanForRecovery() }
         }.disabled(busy || m.running == .archive || m.running == .browse)

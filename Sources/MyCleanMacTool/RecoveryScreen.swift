@@ -11,14 +11,64 @@ enum CarePalette {
   static let glow = Color.adaptive(0x9457EB, 0x9B5CF6)
 }
 
-struct CareSelection {
+struct CareSelection: Hashable {
   let category: String?
+
+  func isAvailable(in ids: [String]) -> Bool {
+    category.map(ids.contains) ?? !ids.isEmpty
+  }
+}
+
+struct CareNotice {
+  let message: String
+  let destination: Page?
+
+  init(_ message: String, _ destination: Page? = nil) {
+    self.message = message
+    self.destination = destination
+  }
+
+  // Use only recorded metadata. Never inspect a skipped path or infer denial from an error string.
+  static func coverage(of snapshot: Snapshot, estimate: RecoveryEstimate) -> CareNotice? {
+    guard estimate.partial else { return nil }
+    let reports = snapshot.reports
+    if reports.contains(where: {
+      $0.rootStatus == .denied || $0.denied?.isEmpty == false
+        || $0.accessFailures?.values.contains(.denied) == true
+    }) {
+      return CareNotice("Brak dostępu do części folderów.", .access)
+    }
+    if reports.contains(where: { $0.hasMeasurement && $0.volume != snapshot.sample.disk }) {
+      return CareNotice("Pominięto foldery z innego dysku.", .settings)
+    }
+    if reports.contains(where: { $0.rootStatus == .missing || $0.rootStatus == .unavailable }) {
+      return CareNotice("Nie znaleziono lub nie odczytano wybranego folderu.", .settings)
+    }
+    var roots = [String]()
+    for report in reports where report.hasMeasurement && report.recovery != nil {
+      let root = AccessScope.normalized(report.path)
+      if roots.contains(where: { Scanner.overlaps($0, root) }) {
+        return CareNotice("Nakładające się foldery policzono raz.", .settings)
+      }
+      roots.append(root)
+    }
+    let excluded = Set(reports.flatMap { $0.excluded ?? [] })
+    let areas = Area.allCases.filter { excluded.contains($0.rawValue) }
+    if let first = areas.first {
+      let more = areas.count > 1 ? " +\(areas.count - 1)" : ""
+      return CareNotice("Poza zakresem · " + first.title + more, .access)
+    }
+    let skipped = reports.reduce(0) { $0 + $1.skipped }
+    return skipped > 0 ? CareNotice("Pominięcia w skanie · \(skipped)") : nil
+  }
 }
 
 struct RecoveryScreen: View {
   @EnvironmentObject private var m: Monitor
   @Binding var page: Page
   @Binding var selection: CareSelection?
+  @FocusState private var keyFocus: CareSelection?
+  @AccessibilityFocusState private var spokenFocus: CareSelection?
   private var inspectorOpen: Bool { selection != nil }
 
   var body: some View {
@@ -29,14 +79,11 @@ struct RecoveryScreen: View {
       hero(result)
       if let warning = warning(snapshot, result) {
         HStack(spacing: 12) {
-          Label(warning, systemImage: "info.circle")
+          Label(warning.message, systemImage: "info.circle")
             .foregroundStyle(Color.amber).fixedSize(horizontal: false, vertical: true)
-          if result?.partial == true || (m.recoveryError != nil && !cancelled)
-            || unreadable(snapshot)
-          {
+          if warning.destination == .access {
             link("Sprawdź dostępy", .access)
-          }
-          if !m.paths.isEmpty && m.paths != [Monitor.home] {
+          } else if warning.destination == .settings {
             link("Zmień foldery", .settings)
           }
         }.font(face(13))
@@ -51,6 +98,8 @@ struct RecoveryScreen: View {
           CarePalette.line.frame(height: 1)
           ForEach(groups) { group in
             CareSource(group: group) { inspect(group.id) }
+              .focused($keyFocus, equals: CareSelection(category: group.id))
+              .accessibilityFocused($spokenFocus, equals: CareSelection(category: group.id))
             CarePalette.line.frame(height: 1)
           }
         }
@@ -59,9 +108,14 @@ struct RecoveryScreen: View {
     .foregroundStyle(CarePalette.ink)
     .padding(.horizontal, 32).padding(.top, 28).padding(.bottom, 32)
     .onChange(of: groups.map(\.id)) { _, ids in
-      if ids.isEmpty || selection?.category.map({ !ids.contains($0) }) == true {
-        selection = nil
+      if selection?.isAvailable(in: ids) == false { selection = nil }
+    }
+    .onChange(of: selection) { old, new in
+      guard page == .overview, new == nil, let old, old.isAvailable(in: groups.map(\.id)) else {
+        return
       }
+      keyFocus = old
+      spokenFocus = old
     }
   }
 
@@ -82,21 +136,23 @@ struct RecoveryScreen: View {
   }
 
   // Never surface raw errors or filesystem paths from the scanner in the main view.
-  private func warning(_ snapshot: Snapshot?, _ result: RecoveryEstimate?) -> String? {
-    if cancelled { return "Anulowano skan." }
-    if busy { return "Zaczekaj na zakończenie bieżącego skanu." }
-    if unreadable(snapshot) { return "Nie udało się odczytać folderów." }
+  private func warning(_ snapshot: Snapshot?, _ result: RecoveryEstimate?) -> CareNotice? {
+    if cancelled { return CareNotice("Anulowano skan.") }
+    if busy { return CareNotice("Zaczekaj na zakończenie bieżącego skanu.") }
+    if unreadable(snapshot) { return CareNotice("Nie udało się odczytać folderów.", .access) }
     if let error = m.recoveryError {
       if error.hasPrefix("Brak odczytu") || error.hasPrefix("Utracono dostęp") {
-        return "Nie udało się odczytać folderów. Sprawdź dostęp i ponów skan."
+        return CareNotice("Nie udało się odczytać folderów.", .access)
       }
-      if error.hasPrefix("Zakres pomiarów") { return "Zmieniono zakres. Ponów skan." }
-      return "Nie udało się ukończyć skanu. Spróbuj ponownie."
+      if error.hasPrefix("Zakres pomiarów") { return CareNotice("Zmieniono zakres. Ponów skan.") }
+      return CareNotice("Nie udało się ukończyć skanu. Spróbuj ponownie.")
     }
-    if result?.partial == true {
-      return "Wynik częściowy."
+    if let snapshot, let result, result.partial {
+      return CareNotice.coverage(of: snapshot, estimate: result)
     }
-    if !m.paths.isEmpty && m.paths != [Monitor.home] { return "Skan obejmuje wybrane foldery." }
+    if !m.paths.isEmpty && m.paths != [Monitor.home] {
+      return CareNotice("Skan obejmuje wybrane foldery.", .settings)
+    }
     return nil
   }
 
@@ -109,6 +165,9 @@ struct RecoveryScreen: View {
         Circle().fill(CarePalette.glow).frame(width: 8, height: 8)
         Text(previous ? "Poprzedni szacunek" : "Potencjalnie do odzyskania")
           .font(face(13, .medium)).foregroundStyle(CarePalette.secondary)
+        if result?.partial == true {
+          Text("· Wynik częściowy").font(face(13, .medium)).foregroundStyle(Color.amber)
+        }
       }
       Text(result.map { bytes($0.bytes) } ?? "—")
         .font(face(84, .light)).tracking(-4.2).monospacedDigit()
@@ -126,6 +185,8 @@ struct RecoveryScreen: View {
               .font(face(13.5, .medium)).padding(.horizontal, 18)
               .frame(height: 40).box(CarePalette.pill, radius: 20)
           }.buttonStyle(.plain).help("Pokaż foldery ze wszystkich kategorii według rozmiaru")
+            .focused($keyFocus, equals: CareSelection(category: nil))
+            .accessibilityFocused($spokenFocus, equals: CareSelection(category: nil))
         }
       }.padding(.top, 24)
     }

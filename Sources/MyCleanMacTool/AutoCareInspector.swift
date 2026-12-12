@@ -4,6 +4,7 @@ struct AutoCareDetails {
   struct Row: Identifiable {
     let entry: Entry
     let category: String
+    let detail: String
     var id: String { entry.path }
   }
   let rows: [Row]
@@ -15,7 +16,7 @@ struct AutoCareDetails {
     count = groups.reduce(0) { $0 + $1.count }
     // A snapshot stores only the largest entries per category, even if the total covers more.
     let entries: [Row] = groups.flatMap { group in
-      group.largest.map { Row(entry: $0, category: group.title) }
+      group.largest.map { Row(entry: $0, category: group.title, detail: group.detail) }
     }
     rows = entries.sorted { a, b in
       if a.entry.bytes == b.entry.bytes { return a.entry.path < b.entry.path }
@@ -30,6 +31,8 @@ struct AutoCareInspector: View {
   let partial: Bool
   let previous: Bool
   let close: () -> Void
+  @FocusState private var closeFocused: Bool
+  @AccessibilityFocusState private var closeSpoken: Bool
 
   var body: some View {
     let details = AutoCareDetails(groups: groups)
@@ -42,6 +45,7 @@ struct AutoCareInspector: View {
             .box(CarePalette.pill, radius: 7)
         }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
           .help("Zamknij podgląd").accessibilityLabel("Zamknij podgląd")
+          .focused($closeFocused).accessibilityFocused($closeSpoken)
       }
       Divider()
       HStack(alignment: .firstTextBaseline) {
@@ -73,7 +77,14 @@ struct AutoCareInspector: View {
             HStack(spacing: 10) {
               VStack(alignment: .leading, spacing: 4) {
                 if category == nil {
-                  Text(row.category).font(face(12)).foregroundStyle(CarePalette.secondary)
+                  DisclosureGroup {
+                    Text(row.detail).font(face(12)).foregroundStyle(CarePalette.secondary)
+                      .fixedSize(horizontal: false, vertical: true).padding(.vertical, 4)
+                  } label: {
+                    Text(row.category).font(face(12, .medium))
+                  }
+                  .help("Co trzeba będzie odtworzyć?")
+                  .accessibilityHint("Co trzeba będzie odtworzyć?")
                 }
                 Text(short(row.entry.path)).font(face(13))
                   .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
@@ -99,5 +110,9 @@ struct AutoCareInspector: View {
     }
     .foregroundStyle(CarePalette.ink).padding(.horizontal, 24).padding(.vertical, 22)
     .background(Color.adaptive(0xFFFFFF, 0x080508))
+    .onAppear {
+      closeFocused = true
+      closeSpoken = true
+    }
   }
 }
