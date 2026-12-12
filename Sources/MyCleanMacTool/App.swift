@@ -8,7 +8,7 @@ extension Color {
       blue: Double(rgb & 255) / 255)
   }
 
-  private static func adaptive(_ light: Int, _ dark: Int) -> Color {
+  static func adaptive(_ light: Int, _ dark: Int) -> Color {
     Color(
       nsColor: NSColor(name: nil) { appearance in
         let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
@@ -115,17 +115,19 @@ struct Heading: View {
   }
 }
 enum Page: String, CaseIterable {
-  case access = "Dostępy"
   case overview = "Przegląd"
-  case archive = "Archiwum zewnętrzne"
-  case monitor = "Monitoring ciągły"
+  case usage = "Zajętość dysku"
   case development = "Projekty i narzędzia"
+  case archive = "Archiwum zewnętrzne"
   case folders = "Eksplorator folderów"
+  case monitor = "Monitoring ciągły"
   case diagnostics = "Diagnostyka zmian"
+  case access = "Dostępy"
   case settings = "Ustawienia skanu"
   var icon: String {
     switch self {
-    case .overview: "square.grid.2x2"
+    case .overview: "house"
+    case .usage: "chart.xyaxis.line"
     case .monitor: "waveform.path.ecg"
     case .development: "chevron.left.forwardslash.chevron.right"
     case .folders: "folder"
@@ -190,10 +192,17 @@ struct Shell: View {
     VStack(spacing: 0) {
       HStack(spacing: 8) {
         Text("MyCleanMacTool").font(face(14, .bold))
-        Text("dostęp i diagnostyka").font(face(13)).foregroundStyle(Color.muted)
         Spacer()
-        Label("Tylko do odczytu", systemImage: "lock")
-          .small().padding(.horizontal, 10).padding(.vertical, 4).box(.canvas, radius: 16)
+        if m.configured && !setup && page != .overview && page != .access {
+          Button {
+            page = m.paths.isEmpty ? .settings : .overview
+            if !m.paths.isEmpty { m.scanForRecovery() }
+          } label: {
+            Label("Skanuj Maca", systemImage: "arrow.clockwise")
+          }
+          .buttonStyle(Action(prominent: true))
+          .disabled(m.running == .archive || m.running == .browse)
+        }
       }.padding(.leading, 94).padding(.trailing, 20).frame(height: 52).background(Color.side)
       Divider()
       if !m.configured || setup {
@@ -212,7 +221,9 @@ struct Shell: View {
               }
               switch page {
               case .overview:
+                RecoveryScreen(page: $page)
                 AccessReminder(access: m.access, page: $page)
+              case .usage:
                 Dashboard(hours: $hours, page: $page)
               case .monitor: TimelineViewScreen(hours: $hours)
               case .development: DevScreen(page: $page)
@@ -222,28 +233,29 @@ struct Shell: View {
               case .access: AccessScreen(access: m.access, page: $page)
               case .settings: Preferences(setup: $setup)
               }
-            }.padding(.horizontal, 28).padding(.vertical, 24)
+            }.padding(.horizontal, page == .overview ? 40 : 28)
+              .padding(.vertical, page == .overview ? 34 : 24)
           }.id(page).frame(maxWidth: .infinity)
         }
         Divider()
         HStack(spacing: 12) {
           Circle().fill(m.recording ? Color.good : Color.muted).frame(width: 6, height: 6)
           Text(m.recording ? "Monitoring aktywny" : "Monitoring wyłączony")
-          Divider().frame(height: 12)
-          if m.running != nil {
+          if m.running != nil && !(page == .overview && m.recoveryScanning) {
+            Divider().frame(height: 12)
             ProgressView().controlSize(.small)
-            Text(m.progress).lineLimit(1).truncationMode(.middle)
+            Text(m.running == .watch ? "Skanowanie folderów w tle" : m.progress)
+              .lineLimit(1).truncationMode(.middle).help(m.progress)
             Button("Anuluj") { m.cancel() }.buttonStyle(.plain).foregroundStyle(Color.actionTint)
-          } else {
-            Text("Obserwowane foldery • \(m.paths.count)")
           }
           Spacer()
-          if let s = m.live { Text("Wolne \(bytes(s.free)) z \(bytes(s.total))") }
-          Divider().frame(height: 12)
-          Text(
-            "Wersja "
-              + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-                ?? "robocza"))
+          if let s = m.live {
+            Button {
+              m.tick()
+            } label: {
+              Label("Wolne \(bytes(s.free)) z \(bytes(s.total))", systemImage: "arrow.clockwise")
+            }.buttonStyle(.plain).help("Odśwież pomiar dysku · \(stamp(s))").keyboardShortcut("r")
+          }
         }.small().padding(.horizontal, 16).frame(height: 32).background(Color.side)
       }
     }.frame(minWidth: 1050, minHeight: 660).background(Color.canvas).ignoresSafeArea(
@@ -264,10 +276,7 @@ struct Shell: View {
   private var sidebar: some View {
     VStack(alignment: .leading, spacing: 4) {
       ForEach(Page.allCases, id: \.self) { item in
-        if item == .monitor {
-          Divider().padding(.vertical, 8)
-          Text("Narzędzia").captionStyle().padding(.leading, 10).padding(.bottom, 4)
-        }
+        if item == .monitor || item == .access { Divider().padding(.vertical, 8) }
         let active = page == item
         Button {
           page = item
@@ -282,37 +291,8 @@ struct Shell: View {
             .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
       }
-      Divider().padding(.vertical, 10)
-      VStack(alignment: .leading, spacing: 8) {
-        Text(m.recording ? "Działa w tle" : "Monitoring wstrzymany").font(face(12, .semibold))
-        if m.recording {
-          schedule("Pomiar dysku · co 1 min", enabled: m.lastError == nil)
-          schedule(
-            m.paths.isEmpty ? "Brak folderów" : "Skan folderów · co \(m.interval) min",
-            enabled: !m.paths.isEmpty)
-        }
-      }.padding(.horizontal, 10)
       Spacer(minLength: 4)
-      Button {
-        m.tick()
-      } label: {
-        HStack {
-          VStack(alignment: .leading, spacing: 4) {
-            Text("Ostatni odczyt dysku").small()
-            Text(m.live.map(stamp) ?? "Odśwież").font(face(12, .semibold))
-          }
-          Spacer()
-          Image(systemName: "arrow.clockwise").foregroundStyle(Color.actionTint)
-        }.padding(12).box()
-      }.buttonStyle(.plain).help("Zmierz wolne miejsce teraz").keyboardShortcut("r")
     }.padding(.horizontal, 12).padding(.vertical, 16).frame(width: 220).background(Color.side)
-  }
-
-  private func schedule(_ text: String, enabled: Bool) -> some View {
-    HStack(spacing: 8) {
-      Circle().fill(enabled ? Color.good : .muted).frame(width: 8, height: 8)
-      Text(text).small()
-    }
   }
 }
 

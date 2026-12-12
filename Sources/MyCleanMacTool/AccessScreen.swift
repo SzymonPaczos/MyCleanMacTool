@@ -145,7 +145,13 @@ struct AccessScreen: View {
     VStack(alignment: .leading, spacing: 16) {
       HStack(spacing: 16) {
         Heading("Dostępy", "Sam wybierasz, które foldery uwzględnić. Każdy krok możesz pominąć.")
-        Button("Przejdź do przeglądu") { page = .overview }.buttonStyle(Action(prominent: true))
+        Button("Przejdź do przeglądu") { page = .overview }.buttonStyle(.plain)
+          .foregroundStyle(Color.actionTint)
+        Button("Skanuj Maca") {
+          page = m.paths.isEmpty ? .settings : .overview
+          if !m.paths.isEmpty { m.scanForRecovery() }
+        }.disabled(busy || m.running == .archive || m.running == .browse)
+          .buttonStyle(Action(prominent: true))
           .fixedSize()
       }
       summary

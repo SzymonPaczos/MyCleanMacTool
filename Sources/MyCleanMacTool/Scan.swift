@@ -127,6 +127,7 @@ enum Scanner {
       }
     }
     var projects = DevIndex()
+    var recovery = development && !archive ? scope.map(RecoveryIndex.init) : nil
     var groups = [String: Entry]()
     var seen = Set<ino_t>()
     var items = [Proposal]()
@@ -160,9 +161,14 @@ enum Scanner {
       let node = ptr.pointee
       let kind = Int32(node.fts_info)
       let depth = Int(node.fts_level)
+      if recovery != nil && kind != FTS_DP && node.fts_namelen == 4 {
+        let name = node.fts_path.advanced(by: Int(node.fts_pathlen) - 4)
+        if strcasecmp(name, ".git") == 0 { recovery?.markRepository(depth) }
+      }
       if kind == FTS_DP {
         if development {
           projects.leave(depth, path: node.fts_path, bytes: report.bytes, files: report.files)
+          recovery?.leave(depth, path: node.fts_path)
         }
         continue
       }
@@ -187,7 +193,9 @@ enum Scanner {
       if node.fts_level == 1 { top = String(cString: node.fts_path) }
       let name = node.fts_path.advanced(by: Int(node.fts_pathlen) - Int(node.fts_namelen))
       if development && kind == FTS_D {
-        projects.enter(depth, name: String(cString: name), bytes: report.bytes, files: report.files)
+        let directory = String(cString: name)
+        projects.enter(depth, name: directory, bytes: report.bytes, files: report.files)
+        recovery?.enter(depth, name: directory, path: node.fts_path)
       }
       if let scope, kind == FTS_D {
         let package = AccessScope.mediaPackage(String(cString: name))
@@ -250,6 +258,7 @@ enum Scanner {
       if info.st_nlink > 1 && !seen.insert(info.st_ino).inserted { continue }
       if development { projects.file(depth, path: node.fts_path, name: name, info: info) }
       let bytes = Int64(info.st_blocks) * 512
+      if info.st_nlink == 1 { recovery?.file(depth, name: name, bytes: bytes) }
       report.bytes += bytes
       report.files += 1
       groups[top, default: Entry(path: top, bytes: 0, files: 0)].bytes += bytes
@@ -267,6 +276,7 @@ enum Scanner {
       groups.values.sorted { $0.bytes == $1.bytes ? $0.path < $1.path : $0.bytes > $1.bytes }
         .prefix(100))
     if development { report.development = projects.result() }
+    report.recovery = recovery?.result()
     if !excluded.isEmpty { report.excluded = excluded.sorted() }
     for area in pending.values where report.accessFailures?[area.rawValue] == nil {
       report.recordFailure(.missing, area: area)

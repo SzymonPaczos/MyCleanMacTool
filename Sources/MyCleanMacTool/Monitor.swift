@@ -44,6 +44,8 @@ final class Monitor: ObservableObject {
   @Published var paths = [String]()
   @Published var running: Job?
   @Published var progress = ""
+  @Published private(set) var recoveryScanning = false
+  @Published private(set) var recoveryError: String?
   @Published var message: String?
   @Published var explorer: Report?
   @Published var archive: ArchiveSelection?
@@ -53,6 +55,7 @@ final class Monitor: ObservableObject {
   @Published var lastError: String?
   private var db: History?
   private var worker: Task<([Report], ArchiveSelection?), Error>?
+  private var scanID: UUID?
   private var timer: Timer?
   private var due = Date.distantPast
   private var nextPrune = Date().addingTimeInterval(86400)
@@ -62,7 +65,7 @@ final class Monitor: ObservableObject {
   static let isQA = Bundle.main.bundleIdentifier == "pl.szymonpaczos.MyCleanPreview"
   static let home = FileManager.default.homeDirectoryForCurrentUser.path
 
-  // Isolated state for layout tests. Never schedule a scan or open the user's database.
+  // Isolated state for tests. No timer, automatic startup scan or user database.
   init(previewPreferences: UserDefaults, home: String) {
     prefs = previewPreferences
     failures = WatchFailures(prefs: prefs)
@@ -119,7 +122,7 @@ final class Monitor: ObservableObject {
       .filter { access.scope.excluded($0) == nil && FileManager.default.fileExists(atPath: $0) }
   }
   func configure(_ sources: [String], record: Bool) {
-    if sources != paths { snapshots.removeAll() }
+    if sources != paths { scopeChanged() }
     paths = sources
     failures.update([], paths: paths, prefs: prefs)
     prefs.set(paths, forKey: "roots")
@@ -179,21 +182,45 @@ final class Monitor: ObservableObject {
   }
 
   func updateRoots(_ roots: [String]) {
+    scopeChanged()
     paths = roots
     failures.update([], paths: paths, prefs: prefs)
     prefs.set(paths, forKey: "roots")
-    snapshots.removeAll()
-    due = .distantPast
     if recording && !paths.isEmpty { scan(.watch, roots: paths, automatic: true) }
   }
 
   func scopeChanged() {
     if running == .watch { cancel() }
+    recoveryError = recoveryScanning ? Self.changedScope : nil
     snapshots.removeAll()
     due = .distantPast
   }
+  private static let changedScope = "Zakres pomiarów się zmienił. Uruchom skan ponownie."
+
+  func scanForRecovery() {
+    guard !recoveryScanning else { return }
+    guard running == nil || (running == .watch && scanID != nil) else {
+      recoveryError = "Zaczekaj na zakończenie bieżącego skanu."
+      return
+    }
+    guard !paths.isEmpty else {
+      recoveryError = "Wybierz obserwowane foldery w ustawieniach skanu."
+      return
+    }
+    recoveryError = nil
+    recoveryScanning = true
+    // Every watch already collects the estimate. A new one must respect paused roots.
+    if running == nil { scan(.watch, roots: paths, automatic: true) }
+  }
+
+  func cancelRecovery() {
+    if running == .watch && recoveryScanning { cancel() }
+  }
+
   func scan(_ job: Job, roots: [String], automatic: Bool = false) {
     guard running == nil, !roots.isEmpty else { return }
+    let id = UUID()
+    scanID = id
     if job == .watch { due = Date().addingTimeInterval(Double(interval * 60)) }
     running = job
     progress = "Rozpoczynam odczyt…"
@@ -213,7 +240,10 @@ final class Monitor: ObservableObject {
         }
         let label = (path as NSString).lastPathComponent
         let progress: (Int) -> Void = { [weak self] n in
-          Task { @MainActor in self?.progress = "\(label) · \(n.formatted()) wpisów" }
+          Task { @MainActor in
+            guard let self, self.scanID == id else { return }
+            self.progress = "\(label) · \(n.formatted()) wpisów"
+          }
         }
         progress(0)
         do {
@@ -235,44 +265,71 @@ final class Monitor: ObservableObject {
     worker = task
     Task {
       defer {
+        scanID = nil
+        if recoveryScanning { recoveryScanning = false }
         running = nil
         progress = ""
         worker = nil
       }
       do {
         let (reports, plan) = try await task.value
-        guard !task.isCancelled else { return }
+        guard scanID == id else { return }
         switch job {
         case .watch:
-          guard scope?.key == access.scope.key, paths == roots else { return }
-          access.updateEvidence(reports)
+          guard scope?.key == access.scope.key, paths == roots else {
+            if recoveryScanning { recoveryError = Self.changedScope }
+            return
+          }
           access.applyFailures(reports, started: started)
           failures.update(reports, paths: paths, prefs: prefs)
-          if scope?.key != access.scope.key { snapshots.removeAll() }
+          guard scope?.key == access.scope.key else {
+            snapshots.removeAll()
+            recoveryError = "Utracono dostęp do części folderów. Sprawdź Dostępy i ponów skan."
+            return
+          }
           let point = try Sample.measure()
           live = point
           let snap = Snapshot(sample: point, reports: reports)
+          let measured = snap.recovery != nil
+          if !measured {
+            recoveryError =
+              "Brak odczytu folderów. Sprawdź Dostępy i wybierz „Zmierz ponownie” na ekranie „Zajętość dysku”."
+            // A failed read is not a zero-byte estimate. Keep the last valid measurement.
+            if recoveryScanning || snapshots.last?.recovery != nil { return }
+          }
           if recording {
             try db?.save(snap, kind: "folders", time: point.time)
             try storeSample(point)
           }
+          if measured { recoveryError = nil }
+          access.updateEvidence(reports)
           snapshots.append(snap)
           snapshots = Array(snapshots.suffix(200))
         case .archive: archive = plan
         case .browse: explorer = reports.first
         }
       } catch {
-        if !task.isCancelled { message = error.localizedDescription }
+        guard scanID == id else { return }
+        if recoveryScanning {
+          recoveryError = error.localizedDescription
+        } else {
+          message = error.localizedDescription
+        }
       }
     }
   }
   func cancel() {
-    worker?.cancel()
+    guard let worker, scanID != nil else { return }
+    // Reject queued progress and results even if the worker has already finished.
+    scanID = nil
+    worker.cancel()
+    if recoveryScanning { recoveryError = "Anulowano skan." }
     progress = "Zatrzymywanie…"
   }
   func clear() {
     do {
       try db?.clear()
+      recoveryError = nil
       snapshots.removeAll()
       history.removeAll()
       if recording { tick() }

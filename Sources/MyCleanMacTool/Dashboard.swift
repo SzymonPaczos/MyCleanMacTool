@@ -89,32 +89,19 @@ private struct Stripe: View {
 
 private struct SpacePanel: View {
   let point: Sample
-  let range: DiskRange?
-  let hours: Int
   @Environment(\.colorScheme) var theme
   private var usedColor: Color { Color(theme == .dark ? 0x809BBD : 0x33465E) }
   private var freeColor: Color { Color(theme == .dark ? 0x414148 : 0xE3E3E8) }
 
   var body: some View {
     let estimate = CapacityEstimate(sample: point)
-    Panel("Miejsce na dysku teraz", "internaldrive") {
-      ViewThatFits(in: .horizontal) {
-        HStack(alignment: .top, spacing: 12) {
-          occupied
-          available
-          important(estimate)
-          spread
-        }.frame(minWidth: 790)
-        VStack(spacing: 12) {
-          HStack {
-            occupied
-            available
-          }
-          HStack {
-            important(estimate)
-            spread
-          }
-        }
+    VStack(alignment: .leading, spacing: 10) {
+      if let difference = estimate.difference, let important = point.important {
+        equation("Dostępne dla ważnych zapisów", bytes(important))
+        equation("Różnica względem wolnego miejsca", delta(difference))
+        Text("To szacunek macOS. System może zwolnić mniej miejsca.").small()
+      } else {
+        Text("macOS nie podał szacunku dla ważnych zapisów.").small()
       }
       GeometryReader { g in
         let scale =
@@ -129,7 +116,7 @@ private struct SpacePanel: View {
       }.frame(height: 18).accessibilityHidden(true)
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 227), alignment: .leading)], spacing: 8) {
         key(
-          estimate.additional > 0 ? "Zajęte poza szacunkiem" : "Zajęte", estimate.remainingUsed,
+          estimate.additional > 0 ? "Pozostałe zajęte" : "Zajęte", estimate.remainingUsed,
           usedColor)
         if estimate.additional > 0 { key("macOS może zwolnić", estimate.additional, Stripe()) }
         key("Wolne teraz", point.free, freeColor)
@@ -137,43 +124,6 @@ private struct SpacePanel: View {
     }
   }
 
-  private var occupied: some View {
-    metric(
-      "Zajęte", decimal(point.percent, 2) + "%", bytes(point.used) + " z " + bytes(point.total))
-  }
-  private var available: some View {
-    metric("Wolne teraz", bytes(point.free), "Bez zwalniania miejsca przez macOS.")
-  }
-  private func important(_ estimate: CapacityEstimate) -> some View {
-    let value = estimate.difference == nil ? "—" : point.important.map { bytes($0) } ?? "—"
-    return metric(
-      "Dostępne dla ważnych zapisów", value,
-      estimate.difference.map {
-        "Szacunek macOS, " + delta($0) + " względem wolnego miejsca."
-      } ?? "Brak szacunku macOS."
-    )
-    .help("System nie gwarantuje odzyskania tej przestrzeni.")
-  }
-  private var spread: some View {
-    let limits = range.map { decimal($0.low.percent, 2) + "–" + decimal($0.high.percent, 2) + "%" }
-    return metric(
-      "Rozpiętość w \(periodLabel(hours))", limits ?? "—",
-      range.map {
-        pp($0.spread) + " · " + bytes($0.high.used - $0.low.used)
-      } ?? "Potrzebne dwa odczyty.")
-  }
-  private func metric(_ name: String, _ value: String, _ detail: String) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(name).font(face(12, .semibold)).foregroundStyle(Color.sub).lineLimit(1)
-        .minimumScaleFactor(0.82)
-      Text(value).font(face(28, .bold)).monospacedDigit().foregroundStyle(Color.ink).lineLimit(1)
-        .minimumScaleFactor(0.60)
-      Text(detail).font(face(13)).foregroundStyle(Color.sub).fixedSize(
-        horizontal: false, vertical: true)
-    }.frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
-      .padding(.horizontal, 14).padding(.vertical, 12).background(
-        Color.elevated, in: RoundedRectangle(cornerRadius: 10))
-  }
   private func key(_ name: String, _ size: Int64, _ fill: some View) -> some View {
     HStack(spacing: 6) {
       fill.frame(width: 12, height: 12).clipShape(RoundedRectangle(cornerRadius: 3))
@@ -200,7 +150,7 @@ struct Trend: View {
     select: @escaping (DiskSwing.ID) -> Void, showTable: @escaping () -> Void
   ) {
     self.series = series
-    self.heading = "Zajętość dysku · ostatnie " + periodLabel(hours)
+    self.heading = "Historia · " + periodLabel(hours)
     self.swings = swings
     self.selected = selected
     self.select = select
@@ -211,34 +161,35 @@ struct Trend: View {
       if let first = series.samples.first, let last = series.samples.last {
         HStack(spacing: 14) {
           stat("Średnia", decimal(series.average, 2) + "%")
-          stat("Przyrost netto", series.range == nil ? "—" : delta(last.used - first.used))
-          stat("Maks. − min.", series.range.map { bytes($0.high.used - $0.low.used) } ?? "—")
+          stat("Zmiana netto", series.range == nil ? "—" : delta(last.used - first.used))
+          if showTable == nil {
+            stat("Maks. − min.", series.range.map { bytes($0.high.used - $0.low.used) } ?? "—")
+          }
           Spacer(minLength: 0)
           if showTable != nil {
-            Button(tableOpen ? "Ukryj tabelę danych" : "Pokaż tabelę danych") { tableOpen.toggle() }
-              .buttonStyle(Action())
-          }
-        }
-        if showTable != nil {
-          Text(
-            "Pomiar co minutę. Wykres zachowuje skrajne wartości i przerwy w danych. Najedź, aby odczytać pomiar."
-          ).small()
-          if !swings.isEmpty {
-            Text("Wahania do zbadania").font(face(13, .semibold))
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 10)], spacing: 10) {
-              ForEach(swings.indices, id: \.self) { i in
-                changeButton(swings[i], index: i, active: swings[i].id == selected)
-              }
-            }
+            Button(tableOpen ? "Ukryj tabelę" : "Tabela pomiarów") { tableOpen.toggle() }
           }
         }
         chart(first, last)
+        if !swings.isEmpty {
+          HStack(spacing: 10) {
+            ForEach(swings.indices, id: \.self) { i in
+              changeButton(swings[i], index: i, active: swings[i].id == selected)
+            }
+          }
+        } else if showTable != nil {
+          Text(
+            series.samples.count < 2
+              ? "Do porównania potrzeba dwóch pomiarów."
+              : "Brak zmian w ciągłych odcinkach wykresu."
+          ).small()
+        }
         if tableOpen, let showTable {
           rawTable
           Button("Monitoring ciągły", action: showTable)
         }
       } else {
-        Text("Brak pomiarów w tym okresie. Włącz monitoring, aby rozpocząć historię.")
+        Text("Brak pomiarów w tym okresie.")
           .foregroundStyle(Color.sub)
       }
     }
@@ -248,22 +199,19 @@ struct Trend: View {
     Button {
       select?(swing.id)
     } label: {
-      HStack(spacing: 12) {
+      HStack(spacing: 8) {
         Text(letters[index]).font(face(14, .bold)).foregroundStyle(active ? Color.white : Color.ink)
-          .frame(width: 28, height: 28).background(
-            active ? Color(0x0A60C8) : .elevated, in: RoundedRectangle(cornerRadius: 7))
+          .frame(width: 26, height: 26).background(
+            active ? Color(0x0A60C8) : .elevated, in: RoundedRectangle(cornerRadius: 6))
         VStack(alignment: .leading, spacing: 3) {
-          Text(stamp(swing.start) + " → " + stamp(swing.end)).font(face(13, .bold)).lineLimit(2)
-          Text(pp(swing.percentagePoints, signed: true) + " · " + delta(swing.change)).small()
+          Text(delta(swing.change) + " · " + pp(swing.percentagePoints, signed: true))
+            .font(face(13, .semibold)).foregroundStyle(active ? Color.selectedText : .ink)
+          Text(stamp(swing.start) + " → " + stamp(swing.end)).small()
+            .lineLimit(1).minimumScaleFactor(0.82)
         }
-      }.padding(.horizontal, 12).padding(.vertical, 8).frame(
-        maxWidth: .infinity, minHeight: 52, alignment: .leading
-      )
-      .box(active ? Color.notice : .panel, radius: 10)
-      .overlay(
-        RoundedRectangle(cornerRadius: 10).stroke(
-          active ? Color.actionTint : Color.clear, lineWidth: 1.5)
-      ).contentShape(Rectangle())
+      }.padding(6).frame(maxWidth: .infinity, alignment: .leading)
+        .background(active ? Color.selectedRow : .clear, in: RoundedRectangle(cornerRadius: 8))
+        .contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
       .help(swing.before == nil ? "Tylko pomiary dysku" : "Między skanami katalogów")
   }
@@ -450,13 +398,65 @@ struct Dashboard: View {
   var body: some View {
     let data = cache.read(m, hours: hours)
     let selected = selection(in: data.swings)
-    overviewHeading(data.volumeName)
-    if let point = m.live { SpacePanel(point: point, range: data.series.range, hours: hours) }
-    historyPanel(data, selected: selected)
-    if let selected {
-      SwingAnalysis(swing: data.swings[selected], letter: letters[selected], page: $page)
+    HStack {
+      Heading("Zajętość dysku", data.volumeName)
+      Period(hours: $hours)
     }
-    latest(data.scans)
+    if let point = m.live { summary(point, data.series.range) }
+    Trend(
+      series: data.series, hours: hours, swings: data.swings,
+      selected: selected.map { data.swings[$0].id }, select: { selectedID = $0 },
+      showTable: { page = .monitor }
+    )
+    if let selected {
+      SwingAnalysis(swing: data.swings[selected], letter: letters[selected])
+    }
+    VStack(alignment: .leading, spacing: 14) {
+      Divider()
+      HStack {
+        Text("Obserwowane foldery").font(face(17, .bold))
+        if let latest = m.snapshots.last { Text("Skan · " + stamp(latest.sample)).small() }
+        Spacer()
+        if !m.paths.isEmpty {
+          Button("Zmierz ponownie") { m.scan(.watch, roots: m.paths) }.disabled(m.running != nil)
+        } else {
+          Button("Wybierz foldery") { page = .settings }
+        }
+      }
+      latest(data.scans)
+      Divider()
+      if let point = m.live {
+        DisclosureGroup("Ile miejsca może zwolnić macOS?") {
+          SpacePanel(point: point).padding(.top, 8)
+        }
+      }
+      DisclosureGroup(isExpanded: $showBackups) {
+        if showBackups { BackupsPanel().padding(.top, 8) }
+      } label: {
+        Label("Migawki Time Machine", systemImage: "clock.arrow.circlepath")
+      }
+      DisclosureGroup("Jak odczytać wykres i bilans?") {
+        VStack(alignment: .leading, spacing: 6) {
+          Text(
+            "Dysk mierzymy co minutę. Najedź na wykres, aby odczytać wartość. Wybierz oznaczony przedział, aby zobaczyć bilans."
+          )
+          Text(
+            "Wykres zachowuje skrajne wartości i przerwy w pomiarach. Porównujemy kolejne skany folderów. Pokazujemy też zmiany poza skanami i krótkie skoki większe niż zmiana netto między skanami. Przedziały mogą się nakładać."
+          )
+          Text(
+            "Niewyjaśniona część to różnica między zmianą na dysku i w folderach. Może wynikać z zapisów poza nimi, współdzielonych bloków APFS lub zmian podczas skanowania. Same daty migawek nie określają ich rozmiaru."
+          )
+        }.small().fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+      }
+      DisclosureGroup("Narzędzia i ustawienia") {
+        HStack {
+          Button("Diagnostyka APFS") { page = .diagnostics }
+          Button("Projekty i narzędzia") { page = .development }
+          Button("Dostępy") { page = .access }
+          Button("Archiwum zewnętrzne") { page = .archive }
+        }.padding(.top, 8)
+      }
+    }
   }
 
   private func selection(in swings: [DiskSwing]) -> Int? {
@@ -464,58 +464,34 @@ struct Dashboard: View {
     return swings.firstIndex { $0.id == selectedID } ?? swings.indices.first
   }
 
-  private func overviewHeading(_ volumeName: String) -> some View {
-    let diskTime = m.live.map(stamp) ?? "—"
-    let folderTime = m.snapshots.last.map { stamp($0.sample) } ?? "—"
-    return HStack(alignment: .top) {
-      Heading(
-        "Przegląd · " + volumeName,
-        "Wybierz wahanie, aby sprawdzić, które katalogi się zmieniły, czego skan nie objął i jaka część bilansu pozostaje niewyjaśniona."
-      )
-      VStack(alignment: .trailing, spacing: 6) {
-        Text("Pomiar • \(diskTime)\nSkan • \(folderTime)").small().multilineTextAlignment(.trailing)
-        Period(hours: $hours)
-      }
+  private func summary(_ point: Sample, _ range: DiskRange?) -> some View {
+    let limits = range.map { decimal($0.low.percent, 2) + "–" + decimal($0.high.percent, 2) + "%" }
+    return HStack(alignment: .top, spacing: 14) {
+      metric(
+        "Zajęte", decimal(point.percent, 2) + "%", bytes(point.used) + " z " + bytes(point.total))
+      metric("Wolne", bytes(point.free), "Pomiar · " + stamp(point))
+      metric(
+        "Minimum i maksimum", limits ?? "—",
+        range.map {
+          pp($0.spread) + " · " + bytes($0.high.used - $0.low.used)
+        } ?? "Potrzebne dwa pomiary.")
     }
   }
 
-  private func historyPanel(_ data: OverviewCache, selected: Int?) -> some View {
-    let activeID: DiskSwing.ID? = selected.map { data.swings[$0].id }
-    return VStack(alignment: .leading, spacing: 12) {
-      Trend(
-        series: data.series, hours: hours, swings: data.swings,
-        selected: activeID, select: { selectedID = $0 },
-        showTable: { page = .monitor }
-      )
-      if selected != nil {
-        Text(
-          "Porównujemy kolejne skany katalogów. Pokazujemy też krótkie skoki większe niż zmiana netto między skanami oraz zmiany poza skanami. Takie odczyty dotyczą tylko dysku. Przedziały mogą się nakładać. Pomijamy luki w pomiarach."
-        ).small()
-      } else {
-        Text(
-          data.series.samples.count < 2
-            ? "Kolejny pomiar pozwoli wykryć zmianę zajętości."
-            : "Brak zmian między ciągłymi pomiarami w tym okresie."
-        ).small()
-      }
-      DisclosureGroup(isExpanded: $showBackups) {
-        if showBackups { BackupsPanel().padding(.top, 8) }
-      } label: {
-        Label("Time Machine • osobne zdarzenia migawek", systemImage: "clock.arrow.circlepath")
-          .font(face(12, .medium))
-      }
-    }
+  private func metric(_ name: String, _ value: String, _ detail: String) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(name).small()
+      Text(value).font(face(26, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+      Text(detail).small()
+    }.frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private func latest(_ scans: [Snapshot]) -> some View {
-    Panel("Obserwowane foldery", "folder") {
-      if let new = scans.last {
-        let old = scans.count > 1 ? scans.first : nil
-        let differences = Dictionary(new.changes(from: old), uniquingKeysWith: { a, _ in a })
-        Text(
-          old.map { "\(stamp($0.sample))  →  \(stamp(new.sample))" }
-            ?? "Ostatni odczyt • \(stamp(new.sample))"
-        ).small()
+  @ViewBuilder private func latest(_ scans: [Snapshot]) -> some View {
+    if let new = scans.last {
+      let old = scans.count > 1 ? scans.first : nil
+      let differences = Dictionary(new.changes(from: old), uniquingKeysWith: { a, _ in a })
+      let times = old.map { stamp($0.sample) + " → " + stamp(new.sample) } ?? stamp(new.sample)
+      DisclosureGroup {
         let reports = new.reports.sorted {
           abs(differences[$0.path] ?? 0) > abs(differences[$1.path] ?? 0)
         }
@@ -528,25 +504,20 @@ struct Dashboard: View {
             page = .folders
           }
         }
-      } else {
-        Text(
-          m.paths.isEmpty
-            ? "Dodaj foldery w ustawieniach skanu."
-            : "Brak ukończonego skanu w tym okresie. Każdy skan tworzy punkt odniesienia do kolejnych porównań."
-        ).small()
-      }
-      HStack {
-        if !m.paths.isEmpty {
-          Button("Zmierz ponownie") { m.scan(.watch, roots: m.paths) }.disabled(m.running != nil)
-        } else {
-          Button("Wybierz foldery") { page = .settings }
+      } label: {
+        HStack {
+          Text(old == nil ? "Rozmiary folderów" : "Zmiany w wybranym okresie")
+          if old != nil || m.snapshots.last?.sample.time != new.sample.time {
+            Text(times).small()
+          }
+          if new.reports.contains(where: { $0.skipped > 0 || !$0.hasMeasurement }) {
+            Label("Niepełny skan", systemImage: "exclamationmark.triangle")
+              .font(face(12)).foregroundStyle(Color.amber)
+          }
         }
-        Button("Projekty i narzędzia") { page = .development }
-        Button("Diagnostyka APFS") { page = .diagnostics }
-        Button("Dostępy") { page = .access }
-        Spacer(minLength: 0)
-        Button("Archiwum") { page = .archive }
       }
+    } else if !m.paths.isEmpty {
+      Text("Brak ukończonego skanu w tym okresie.").small()
     }
   }
 }
@@ -554,21 +525,18 @@ struct Dashboard: View {
 private struct SwingAnalysis: View {
   let swing: DiskSwing
   let letter: String
-  @Binding var page: Page
 
   var body: some View {
-    Panel("Analiza wahania " + letter, "arrow.left.arrow.right") {
-      Text(
-        stamp(swing.start) + " → " + stamp(swing.end) + "     •     "
-          + pp(swing.percentagePoints, signed: true)
-      ).font(face(22, .bold)).lineLimit(2)
-      Text("1. Bilans").font(face(14, .bold))
-      HStack(spacing: 12) {
-        metric("Zmiana zajętości dysku", swing.change, .ink)
-        metric(
-          swing.residual == nil && swing.folderChange != nil
-            ? "Widoczna część katalogów" : "Zmiana katalogów", swing.folderChange, .actionTint)
-        metric("Niewyjaśniona część", swing.residual, .amber)
+    VStack(alignment: .leading, spacing: 12) {
+      if swing.before != nil {
+        Text("Bilans zmiany " + letter).font(face(17, .bold))
+        HStack(spacing: 12) {
+          metric("Dysk", swing.change, .ink)
+          metric(
+            swing.residual == nil && swing.folderChange != nil
+              ? "Widoczna część folderów" : "Obserwowane foldery", swing.folderChange, .actionTint)
+          metric("Niewyjaśniona część", swing.residual, .amber)
+        }
       }
       if let visible = swing.folderChange, let residual = swing.residual, swing.change != 0,
         (visible >= 0 && residual >= 0) || (visible <= 0 && residual <= 0)
@@ -587,44 +555,31 @@ private struct SwingAnalysis: View {
         .fixedSize(horizontal: false, vertical: true)
       }
       if let before = swing.before, let after = swing.after {
-        let rows = after.reports
-        Divider()
-        Text("2. Zmiany rozmiarów katalogów").font(face(14, .bold))
-        tableRow("Katalog", "Przed", "Po", "Zmiana", header: true)
-        ForEach(rows) { r in
-          let old = before.reports.first { $0.path == r.path }
-          let change = swing.comparable ? old.map { r.bytes - $0.bytes } : nil
-          tableRow(short(r.path), size(old), size(r), delta(change))
+        DisclosureGroup("Zmiany w folderach") {
+          VStack(alignment: .leading, spacing: 8) {
+            tableRow("Folder", "Przed", "Po", "Zmiana", header: true)
+            ForEach(after.reports) { r in
+              let old = before.reports.first { $0.path == r.path }
+              let change = swing.comparable ? old.map { r.bytes - $0.bytes } : nil
+              tableRow(short(r.path), size(old), size(r), delta(change))
+            }
+            if let total = swing.folderChange {
+              Divider()
+              let prefix = swing.residual == nil ? "≥ " : ""
+              tableRow(
+                "Razem", prefix + bytes(before.reports.reduce(0) { $0 + $1.bytes }),
+                prefix + bytes(after.reports.reduce(0) { $0 + $1.bytes }), delta(total)
+              ).fontWeight(.semibold)
+            }
+            Text("≥ oznacza odczyt częściowy. Kreska oznacza brak pomiaru lub porównania.").small()
+          }.padding(.top, 8)
         }
-        if let total = swing.folderChange {
-          Divider()
-          let prefix = swing.residual == nil ? "≥ " : ""
-          tableRow(
-            "Suma bez nakładania", prefix + bytes(before.reports.reduce(0) { $0 + $1.bytes }),
-            prefix + bytes(after.reports.reduce(0) { $0 + $1.bytes }), delta(total)
-          ).fontWeight(.semibold)
+        DisclosureGroup("Docker, npm i Git") {
+          diagnostics(before, after).padding(.top, 8)
         }
-        Text("≥ oznacza odczyt częściowy. Kreska oznacza brak pomiaru lub porównania.").small()
-        Divider()
-        diagnostics(before, after)
-        Divider()
-        coverage(before, after)
-      }
-      VStack(alignment: .leading, spacing: 6) {
-        Text(
-          (swing.before == nil ? "2. " : "5. ") + "Niewyjaśniona część · " + delta(swing.residual)
-        ).font(face(14, .bold)).foregroundStyle(Color.amber)
-        Text(
-          "Różnica między zmianą zajętości dysku a zmianą rozmiarów katalogów może wynikać z zapisów poza nimi, współdzielonych bloków APFS lub zmian podczas skanowania. Daty migawek nie mówią, ile miejsca zajmują."
-        ).font(face(13)).fixedSize(horizontal: false, vertical: true)
-      }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(
-        Color.amber.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-      Text("Co dalej").font(face(14, .bold))
-      HStack {
-        Button("Diagnostyka APFS") { page = .diagnostics }
-        Button("Projekty i narzędzia") { page = .development }
-        Button("Dostępy") { page = .access }
-        Button("Archiwum zewnętrzne") { page = .archive }
+        DisclosureGroup("Zakres skanów i pominięcia") {
+          coverage(before, after).padding(.top, 8)
+        }
       }
     }
   }
@@ -636,8 +591,7 @@ private struct SwingAnalysis: View {
     let skippedBefore = before.reports.reduce(0) { $0 + $1.skipped }
     let skippedAfter = after.reports.reduce(0) { $0 + $1.skipped }
     return VStack(alignment: .leading, spacing: 8) {
-      Text("4. Zakres skanowania").font(face(14, .bold))
-      Text("Pominięte pozycje przed zmianą · \(skippedBefore)     Po zmianie · \(skippedAfter)")
+      Text("Pominięcia przed zmianą · \(skippedBefore)     Po zmianie · \(skippedAfter)")
         .font(face(13))
       if !exclusions.isEmpty {
         DisclosureGroup("Wykluczone ścieżki z obu skanów") {
@@ -657,7 +611,7 @@ private struct SwingAnalysis: View {
       Text(label).small().lineLimit(2)
       Text(delta(value)).font(face(24, .bold)).foregroundStyle(color).monospacedDigit().lineLimit(1)
         .minimumScaleFactor(0.6)
-    }.frame(maxWidth: .infinity, alignment: .leading).padding(12).box(.panel, radius: 10)
+    }.frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private func size(_ report: Report?) -> String {
@@ -683,7 +637,6 @@ private struct SwingAnalysis: View {
     let current = after.development
     let groups = [DevIndex.docker, "npm • cache", "Node • node_modules", DevIndex.trees]
     return VStack(alignment: .leading, spacing: 11) {
-      Text("3. Szczegóły narzędzi, bez sumowania").font(face(14, .bold))
       tableRow("Narzędzie", "Przed", "Po", "Zmiana", header: true)
       ForEach(groups, id: \.self) { name in
         let a = old.first { $0.name == name }
@@ -694,7 +647,7 @@ private struct SwingAnalysis: View {
           name, a.map { bytes($0.bytes) } ?? "—", b.map { bytes($0.bytes) } ?? "—", delta(change))
       }
       Text(
-        "To szczegóły widocznych danych, poza sumą bilansu. Worktree może zawierać node_modules. Statystyki silnika Dockera opisują wnętrze obrazu maszyny. Zbieżność czasowa nie wskazuje procesu odpowiedzialnego za zapis."
+        "Tych wartości nie dodajemy do bilansu. Katalog roboczy Git może zawierać node_modules. Statystyki Dockera dotyczą wnętrza maszyny wirtualnej. Czas zmiany nie wskazuje, który proces zapisał dane."
       ).small().fixedSize(horizontal: false, vertical: true)
     }
   }

@@ -6,7 +6,7 @@ import XCTest
 
 final class LayoutTests: XCTestCase {
   @MainActor
-  func testThreeScreensFitMinimumContentWidthWithoutOpeningAWindow() throws {
+  func testScreensFitMinimumContentWidthWithoutOpeningAWindow() throws {
     let font = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(
         "Resources/Inter.ttf")
@@ -35,9 +35,19 @@ final class LayoutTests: XCTestCase {
             source: "photo.jpg", target: "Zdjęcia/photo.jpg", reason: "Zdjęcie", allocated: 128)
         ],
         skipped: 0, errors: [], totalBytes: 1000, freeBytes: 210, volumeName: "Test"))
+    let preview = RecoveryGroup(
+      title: "Pamięć podręczna npm", detail: "Przykładowy wynik", bytes: 128,
+      count: 1, largest: [Entry(path: "/fixture/.npm/_cacache", bytes: 128, files: 1)])
+    let sample = try XCTUnwrap(model.live)
+    model.snapshots[model.snapshots.count - 1] = Snapshot(
+      sample: sample,
+      reports: [
+        Report(path: "/fixture", volume: sample.disk, bytes: 128, skipped: 1, recovery: [preview])
+      ])
     let screens = [
+      AnyView(RecoveryScreen(page: .constant(.overview)).padding(.horizontal, 12)),
       AnyView(AccessScreen(access: model.access, page: .constant(.access))),
-      AnyView(Dashboard(hours: .constant(24), page: .constant(.overview))),
+      AnyView(Dashboard(hours: .constant(24), page: .constant(.usage))),
       AnyView(ArchiveScreen(page: .constant(.archive))),
     ]
     for scheme in [ColorScheme.light, .dark] {

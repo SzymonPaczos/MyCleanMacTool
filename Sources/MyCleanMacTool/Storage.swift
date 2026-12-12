@@ -58,6 +58,7 @@ struct Report: Codable, Identifiable {
   var denied: [String]?
   var rootStatus: ReadStatus?
   var accessFailures: [String: ReadStatus]?
+  var recovery: [RecoveryGroup]?
   var id: String { path }
   var name: String { (path as NSString).lastPathComponent }
   var hasMeasurement: Bool { rootStatus == nil && !volume.isEmpty }
