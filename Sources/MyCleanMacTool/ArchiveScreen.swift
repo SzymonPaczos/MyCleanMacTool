@@ -104,7 +104,7 @@ struct ArchiveScreen: View {
       Button(m.exporting ? "Eksportowanie…" : "Eksportuj plan JSON…") { m.exportPlan() }
         .buttonStyle(Action(prominent: true)).disabled(m.exporting || m.live == nil)
       Text("Eksport zawiera też ścieżki pominiętych pozycji i powody pominięcia.").small()
-      Button("Wróć do przeglądu") { page = .overview }
+      Button("Wróć do Auto Care") { page = .overview }
     }.padding(16).box()
   }
 

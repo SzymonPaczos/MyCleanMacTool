@@ -1,235 +1,248 @@
 import SwiftUI
 
-private enum ScanPalette {
-  static let ink = Color.adaptive(0x1D1E20, 0xF6F6F8)
-  static let secondary = Color.adaptive(0x868689, 0xC5C5CE)
-  static let muted = Color.adaptive(0x999999, 0xABABB4)
-  static let line = Color.adaptive(0xEEEEEE, 0x414148)
-  static let hover = Color.adaptive(0xFAFAFC, 0x323236)
-  static let track = Color.adaptive(0xEFEFF2, 0x414148)
-  static let shades = [0x0A60C8, 0x4A8FE0, 0x8BB8EC, 0xC4DBF6].map { Color($0) }
-  static func source(_ index: Int) -> Color { shades[index % shades.count] }
+enum CarePalette {
+  static let ink = Color.adaptive(0x19151A, 0xFFFFFF)
+  static let figure = Color.adaptive(0x211C24, 0xF2F2F4)
+  static let secondary = Color.adaptive(0x5E5965, 0xA8A7B0)
+  static let line = Color.adaptive(0xE5E1E9, 0x2B282B)
+  static let pill = Color.adaptive(0xFAF8FD, 0x141114)
+  static let hover = Color.adaptive(0xF1ECF9, 0x19151A)
+  static let violet = Color.adaptive(0x7331CE, 0x9B5CF6)
+  static let glow = Color.adaptive(0x9457EB, 0x9B5CF6)
 }
 
-extension View {
-  fileprivate func scanSurface(radius: CGFloat = 18, subtle: Bool = false) -> some View {
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    return background(Color.panel, in: shape).clipShape(shape)
-      .overlay(shape.strokeBorder(ScanPalette.line).allowsHitTesting(false))
-      .shadow(color: .black.opacity(subtle ? 0.03 : 0.04), radius: subtle ? 3 : 4, y: 2)
-  }
+struct CareSelection {
+  let category: String?
 }
 
 struct RecoveryScreen: View {
   @EnvironmentObject private var m: Monitor
   @Binding var page: Page
-  @State private var hovering = false
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Binding var selection: CareSelection?
+  private var inspectorOpen: Bool { selection != nil }
 
   var body: some View {
     let snapshot = m.snapshots.last
     let result = snapshot?.recovery
-    VStack(alignment: .leading, spacing: 20) {
-      header(result == nil ? nil : snapshot?.sample)
-      if let error = m.recoveryError {
-        Label(error, systemImage: "info.circle").font(face(13)).foregroundStyle(Color.amber)
+    let groups = result?.groups ?? []
+    VStack(alignment: .leading, spacing: 28) {
+      hero(result)
+      if let warning = warning(snapshot, result) {
+        HStack(spacing: 12) {
+          Label(warning, systemImage: "info.circle")
+            .foregroundStyle(Color.amber).fixedSize(horizontal: false, vertical: true)
+          if result?.partial == true || (m.recoveryError != nil && !cancelled)
+            || unreadable(snapshot)
+          {
+            link("Sprawdź dostępy", .access)
+          }
+          if !m.paths.isEmpty && m.paths != [Monitor.home] {
+            link("Zmień foldery", .settings)
+          }
+        }.font(face(13))
       }
-      if let result {
-        summary(result)
-        if result.bytes > 0 {
-          VStack(spacing: 0) {
-            ForEach(Array(result.groups.enumerated()), id: \.element.id) { index, group in
-              if index > 0 { ScanPalette.line.frame(height: 1) }
-              RecoverySource(group: group, tint: ScanPalette.source(index))
-            }
-          }.scanSurface()
-        } else {
-          empty(
-            "Brak pamięci podręcznej i plików kompilacji do przejrzenia.", showLink: false)
-        }
-      } else {
-        empty(
-          m.paths.isEmpty
-            ? "Wybierz foldery do skanowania."
-            : m.running == .watch
-              ? "Szukam pamięci podręcznej i plików kompilacji…"
-              : "Sprawdź, ile miejsca możesz odzyskać.")
-      }
-      usageLink
-    }.foregroundStyle(ScanPalette.ink)
-  }
+      if !groups.isEmpty {
+        VStack(spacing: 0) {
+          HStack {
+            Text("Do sprawdzenia").font(face(16, .semibold)).tracking(-0.2)
+            Spacer()
 
-  private func header(_ sample: Sample?) -> some View {
-    HStack(spacing: 16) {
-      VStack(alignment: .leading, spacing: 4) {
-        Text("Przegląd").font(face(28, .semibold)).tracking(-0.8)
-        HStack(spacing: 6) {
-          Image(systemName: "sparkle").foregroundStyle(Color.actionTint)
-          Text(scanLabel(sample)).foregroundStyle(ScanPalette.secondary)
-        }.font(face(13)).frame(minHeight: 18)
+          }.padding(.bottom, 12)
+          CarePalette.line.frame(height: 1)
+          ForEach(groups) { group in
+            CareSource(group: group) { inspect(group.id) }
+            CarePalette.line.frame(height: 1)
+          }
+        }
       }
-      Spacer()
-      if m.recoveryScanning {
-        ProgressView().controlSize(.small)
-        Button("Anuluj") { m.cancelRecovery() }
-      } else {
-        Button {
-          if m.paths.isEmpty { page = .settings } else { m.scanForRecovery() }
-        } label: {
-          HStack(spacing: 9) {
-            Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .medium))
-            Text(m.paths.isEmpty ? "Wybierz foldery" : "Skanuj Maca").font(face(14, .semibold))
-              .tracking(-0.1)
-          }.padding(.leading, 18).padding(.trailing, 22).frame(height: 42)
-            .foregroundStyle(.white)
-            .background(hovering ? Color(0x0850A8) : Color(0x0A60C8), in: Capsule())
-            .shadow(
-              color: Color(0x0A60C8).opacity(hovering ? 0.28 : 0.22), radius: hovering ? 6 : 4, y: 2
-            )
-        }.buttonStyle(.plain)
-          .disabled(m.running == .archive || m.running == .browse)
-          .onHover { hovering = $0 }
-          .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: hovering)
-          .keyboardShortcut("s", modifiers: [.command, .shift])
-          .help("Sprawdź, ile miejsca możesz odzyskać w wybranych folderach")
+    }
+    .foregroundStyle(CarePalette.ink)
+    .padding(.horizontal, 32).padding(.top, 28).padding(.bottom, 32)
+    .onChange(of: groups.map(\.id)) { _, ids in
+      if ids.isEmpty || selection?.category.map({ !ids.contains($0) }) == true {
+        selection = nil
       }
     }
   }
 
-  private func scanLabel(_ sample: Sample?) -> String {
-    if m.recoveryScanning { return "Sprawdzam, ile miejsca możesz odzyskać…" }
-    if m.running == .archive || m.running == .browse {
-      return "Poczekaj na zakończenie bieżącego skanu."
-    }
-    guard let sample else {
-      return m.running == .watch
-        ? "Trwa pierwszy skan · tylko podgląd" : "Tylko podgląd · niczego nie usuwamy"
-    }
-    let time = sample.date.formatted(
-      .dateTime.day().month().hour().minute().locale(Locale(identifier: "pl_PL")))
-    return "Ostatni skan · " + time
+  private func inspect(_ group: String?) {
+    selection = CareSelection(category: group)
   }
 
-  private func summary(_ result: RecoveryEstimate) -> some View {
-    HStack(spacing: 24) {
-      VStack(alignment: .leading, spacing: 4) {
-        Text(
-          m.recoveryScanning || m.recoveryError != nil
-            ? "Poprzedni szacunek" : "Potencjalnie do odzyskania"
-        ).font(face(13, .medium)).foregroundStyle(
-          ScanPalette.secondary)
-        Text(bytes(result.bytes)).font(face(48, .semibold)).tracking(-1.6)
-          .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+  private func link(_ title: String, _ destination: Page) -> some View {
+    Button(title) { page = destination }
+      .buttonStyle(.plain).foregroundStyle(Color.actionTint).fixedSize()
+  }
+
+  private var cancelled: Bool { m.recoveryError == "Anulowano skan." }
+  private var busy: Bool { m.running == .archive || m.running == .browse }
+  private func unreadable(_ snapshot: Snapshot?) -> Bool {
+    guard let reports = snapshot?.reports, !reports.isEmpty else { return false }
+    return reports.allSatisfy { !$0.hasMeasurement }
+  }
+
+  // Never surface raw errors or filesystem paths from the scanner in the main view.
+  private func warning(_ snapshot: Snapshot?, _ result: RecoveryEstimate?) -> String? {
+    if cancelled { return "Anulowano skan." }
+    if busy { return "Zaczekaj na zakończenie bieżącego skanu." }
+    if unreadable(snapshot) { return "Nie udało się odczytać folderów." }
+    if let error = m.recoveryError {
+      if error.hasPrefix("Brak odczytu") || error.hasPrefix("Utracono dostęp") {
+        return "Nie udało się odczytać folderów. Sprawdź dostęp i ponów skan."
       }
-      Spacer(minLength: 0)
-      VStack(alignment: .trailing, spacing: 10) {
-        if result.bytes > 0 {
-          GeometryReader { geo in
-            let usable = max(0, geo.size.width - CGFloat(max(0, result.groups.count - 1)) * 2)
-            HStack(spacing: 2) {
-              ForEach(Array(result.groups.enumerated()), id: \.element.id) { i, group in
-                RoundedRectangle(cornerRadius: 2).fill(ScanPalette.source(i))
-                  .frame(width: usable * CGFloat(group.bytes) / CGFloat(result.bytes))
-              }
-            }.background(ScanPalette.track).clipShape(Capsule())
-          }.frame(height: 8).accessibilityHidden(true)
-        }
-        Text("Szacunek · aplikacja niczego nie usuwa").foregroundStyle(ScanPalette.muted)
-        if result.partial || m.paths != [Monitor.home] {
-          Button {
-            page = m.paths == [Monitor.home] ? .access : .settings
-          } label: {
-            Label(
-              result.partial ? "Wynik częściowy · sprawdź zakres" : "Tylko wybrane foldery",
-              systemImage: "hand.raised")
-          }.buttonStyle(.plain).foregroundStyle(Color.actionTint)
-        }
-      }.font(face(12)).frame(width: 340)
-    }.padding(.horizontal, 30).padding(.vertical, 26).scanSurface()
-      .help(
-        "Suma miejsca zajmowanego przez rozpoznane dane. Faktycznie zwolnione miejsce może być mniejsze."
-      )
+      if error.hasPrefix("Zakres pomiarów") { return "Zmieniono zakres. Ponów skan." }
+      return "Nie udało się ukończyć skanu. Spróbuj ponownie."
+    }
+    if result?.partial == true {
+      return "Wynik częściowy."
+    }
+    if !m.paths.isEmpty && m.paths != [Monitor.home] { return "Skan obejmuje wybrane foldery." }
+    return nil
   }
 
-  private func empty(_ message: String, showLink: Bool = true) -> some View {
-    VStack(spacing: 12) {
-      Text(message).font(face(18, .medium))
-      if showLink && m.running != .watch {
-        Button("Sprawdź zakres skanu") { page = m.paths == [Monitor.home] ? .access : .settings }
-          .buttonStyle(.plain).foregroundStyle(Color.actionTint)
+  private func hero(_ result: RecoveryEstimate?) -> some View {
+    let groups = result?.groups ?? []
+    let previous = result != nil && (m.recoveryScanning || m.recoveryError != nil)
+    let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+    return VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 8) {
+        Circle().fill(CarePalette.glow).frame(width: 8, height: 8)
+        Text(previous ? "Poprzedni szacunek" : "Potencjalnie do odzyskania")
+          .font(face(13, .medium)).foregroundStyle(CarePalette.secondary)
       }
-    }.frame(maxWidth: .infinity, minHeight: 140).scanSurface()
-  }
-
-  private var usageLink: some View {
-    Button {
-      page = .usage
-    } label: {
+      Text(result.map { bytes($0.bytes) } ?? "—")
+        .font(face(84, .light)).tracking(-4.2).monospacedDigit()
+        .foregroundStyle(CarePalette.figure).lineLimit(1).minimumScaleFactor(0.52)
+        .frame(maxWidth: 360, alignment: .leading).padding(.vertical, 3)
+      Text(subtitle(result)).font(face(15)).foregroundStyle(CarePalette.secondary)
+        .fixedSize(horizontal: false, vertical: true)
       HStack(spacing: 12) {
-        Image(systemName: "chart.xyaxis.line").font(.system(size: 18)).foregroundStyle(
-          Color.actionTint)
-        Text("Szczegóły zajętości i wykres").font(face(14, .medium)).tracking(-0.1)
-        Spacer()
-        if let sample = m.live {
-          Text("Zajęte " + decimal(sample.percent) + "%").font(face(12)).foregroundStyle(
-            ScanPalette.secondary)
+        scanButton
+        if !groups.isEmpty {
+          Button {
+            inspect(nil)
+          } label: {
+            Label("Pokaż wszystkie", systemImage: "folder")
+              .font(face(13.5, .medium)).padding(.horizontal, 18)
+              .frame(height: 40).box(CarePalette.pill, radius: 20)
+          }.buttonStyle(.plain).help("Pokaż foldery ze wszystkich kategorii według rozmiaru")
         }
-        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
-          .frame(width: 28, height: 28).background(Color.adaptive(0xE8E8E8, 0x414148), in: Circle())
-      }.padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 14)
-        .contentShape(Rectangle()).scanSurface(radius: 14, subtle: true)
-    }.buttonStyle(.plain)
+      }.padding(.top, 24)
+    }
+    .frame(maxWidth: 370, alignment: .leading)
+    .padding(.horizontal, 36).padding(.vertical, 34)
+    .frame(maxWidth: .infinity, minHeight: 268, alignment: .leading)
+    .background {
+      GeometryReader { geo in
+        if geo.size.width >= 610 {
+          AutoCareGraphic(result: result)
+            .frame(width: min(geo.size.width * 0.425, geo.size.width - 392))
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+      }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+    .background(
+      LinearGradient(
+        colors: [.adaptive(0xFFFFFF, 0x0C080E), .adaptive(0xF7F1FF, 0x060307)],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
+    )
+    .clipShape(shape).overlay(shape.strokeBorder(CarePalette.line).allowsHitTesting(false))
+  }
+
+  private func subtitle(_ result: RecoveryEstimate?) -> String {
+    if m.recoveryScanning || (result == nil && m.running == .watch) { return "Skanuję foldery…" }
+    if m.paths.isEmpty { return "Wybierz foldery do skanowania." }
+    guard let result else { return "Sprawdź, ile miejsca możesz odzyskać." }
+    if result.bytes == 0 { return "W sprawdzonych folderach brak propozycji." }
+    let count = result.groups.reduce(0) { $0 + $1.count }
+    return count == 1 ? "W jednym folderze" : "W \(count) folderach"
+  }
+
+  private func startScan() {
+    if m.paths.isEmpty { page = .settings } else { m.scanForRecovery() }
+  }
+
+  private var scanButton: some View {
+    Group {
+      if m.recoveryScanning {
+        Button {
+          m.cancelRecovery()
+        } label: {
+          HStack(spacing: 8) {
+            ProgressView().controlSize(.small).tint(.white)
+            Text("Anuluj")
+          }
+        }.disabled(cancelled)
+      } else {
+        Button(action: startScan) {
+          Label(
+            m.paths.isEmpty ? "Wybierz foldery" : "Skanuj Maca",
+            systemImage: m.paths.isEmpty ? "folder" : "arrow.clockwise")
+        }
+        .keyboardShortcut(inspectorOpen || m.paths.isEmpty ? nil : .defaultAction)
+        .background {
+          // SwiftUI assigns one keyboard shortcut per button. Keep the existing shortcut
+          // as an alias while Return belongs to the scan only outside the inspector.
+          Button(action: startScan) { Color.clear.frame(width: 0, height: 0) }
+            .buttonStyle(.plain).keyboardShortcut("s", modifiers: [.command, .shift])
+            .accessibilityHidden(true).allowsHitTesting(false)
+        }
+        .disabled(busy)
+      }
+    }
+    .buttonStyle(ScanAction())
   }
 }
 
-private struct RecoverySource: View {
-  let group: RecoveryGroup
-  let tint: Color
-  @State private var expanded = false
+private struct ScanAction: ButtonStyle {
+  @Environment(\.isEnabled) private var enabled
   @State private var hovering = false
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.font(face(14, .semibold))
+      .foregroundStyle(.white).padding(.horizontal, 22).frame(height: 40)
+      .background(hovering ? Color.adaptive(0x6626B9, 0x8946E8) : CarePalette.violet, in: Capsule())
+      .shadow(color: CarePalette.glow.opacity(0.32), radius: 12, y: 6)
+      .contentShape(Capsule())
+      .opacity(enabled ? (configuration.isPressed ? 0.82 : 1) : 0.65)
+      .onHover { hovering = $0 }
+  }
+}
+
+private struct CareSource: View {
+  let group: RecoveryGroup
+  let open: () -> Void
+  @State private var hovering = false
+
+  private var icon: String {
+    if group.title.contains("Swift") { return "swift" }
+    if group.title.contains("Xcode") { return "hammer" }
+    if group.title.contains("Next.js") { return "square.stack.3d.up" }
+    if group.title.contains("aplikacji") { return "app.dashed" }
+    return "shippingbox"
+  }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Button {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { expanded.toggle() }
-      } label: {
-        HStack(spacing: 14) {
-          Circle().fill(tint).frame(width: 8, height: 8)
-          Text(group.title).font(face(15, .medium)).tracking(-0.2)
-          Spacer()
-          Text(bytes(group.bytes)).font(face(14, .semibold)).monospacedDigit()
-          Image(systemName: "chevron.right").frame(width: 20, height: 20)
-            .foregroundStyle(expanded ? ScanPalette.ink : ScanPalette.muted)
-            .rotationEffect(.degrees(expanded ? 90 : 0))
-        }.padding(.horizontal, 24).padding(.vertical, 18)
-          .background(hovering ? ScanPalette.hover : Color.panel)
-          .contentShape(Rectangle())
-      }.buttonStyle(.plain).onHover { hovering = $0 }
-        .accessibilityValue(expanded ? "Rozwinięte" : "Zwinięte")
-      if expanded {
-        VStack(alignment: .leading, spacing: 8) {
-          Text(group.detail).foregroundStyle(Color.sub).padding(.vertical, 6)
-          ForEach(group.largest) { item in
-            HStack(spacing: 12) {
-              Text(short(item.path)).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                .help(item.path)
-              Spacer()
-              Text(bytes(item.bytes)).monospacedDigit()
-              Button {
-                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.path)])
-              } label: {
-                Image(systemName: "folder").frame(width: 20, height: 18)
-              }.buttonStyle(.plain).foregroundStyle(Color.actionTint)
-                .help("Pokaż w Finderze").accessibilityLabel("Pokaż w Finderze " + item.name)
-            }
+    Button(action: open) {
+      HStack(spacing: 14) {
+        Image(systemName: icon).font(.system(size: 18))
+          .foregroundStyle(hovering ? CarePalette.ink : CarePalette.secondary)
+          .frame(width: 36, height: 36).box(CarePalette.pill, radius: 8)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(group.title).font(face(15, .medium))
+          if let first = group.largest.first {
+            HStack(spacing: 6) {
+              Text(short(first.path)).lineLimit(1).truncationMode(.middle)
+              if group.count > 1 { Text("+\(group.count - 1)").fixedSize() }
+            }.font(face(12.5)).foregroundStyle(CarePalette.secondary)
           }
-          if group.count > group.largest.count {
-            Text("Największe foldery · pokazano \(group.largest.count) z \(group.count)").small()
-          }
-        }.font(face(13)).padding(.leading, 46).padding(.trailing, 24).padding(.bottom, 16)
-          .frame(maxWidth: .infinity, alignment: .leading).background(ScanPalette.hover)
+        }
+        Spacer(minLength: 4)
+        Text(bytes(group.bytes)).font(face(15, .medium)).monospacedDigit().fixedSize()
+        Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
+          .foregroundStyle(CarePalette.secondary).frame(width: 20)
       }
-    }
+      .padding(.horizontal, 12).padding(.vertical, 16)
+      .background(hovering ? CarePalette.hover : Color.clear).contentShape(Rectangle())
+    }.buttonStyle(.plain).onHover { hovering = $0 }.accessibilityHint("Pokaż foldery")
   }
 }

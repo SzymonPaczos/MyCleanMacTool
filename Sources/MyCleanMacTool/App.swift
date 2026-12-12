@@ -115,18 +115,18 @@ struct Heading: View {
   }
 }
 enum Page: String, CaseIterable {
-  case overview = "Przegląd"
+  case overview = "Auto Care"
   case usage = "Zajętość dysku"
-  case development = "Projekty i narzędzia"
-  case archive = "Archiwum zewnętrzne"
+  case development = "Projekty"
+  case archive = "Archiwum"
   case folders = "Eksplorator folderów"
-  case monitor = "Monitoring ciągły"
-  case diagnostics = "Diagnostyka zmian"
+  case monitor = "Monitoring"
+  case diagnostics = "Diagnostyka"
   case access = "Dostępy"
-  case settings = "Ustawienia skanu"
+  case settings = "Ustawienia"
   var icon: String {
     switch self {
-    case .overview: "house"
+    case .overview: "sparkles"
     case .usage: "chart.xyaxis.line"
     case .monitor: "waveform.path.ecg"
     case .development: "chevron.left.forwardslash.chevron.right"
@@ -188,81 +188,37 @@ struct Shell: View {
   @State var page = UserDefaults.standard.bool(forKey: "reviewedAccessV3") ? Page.overview : .access
   @State var hours = 24
   @State var setup = false
+  @State private var selection: CareSelection?
   var body: some View {
-    VStack(spacing: 0) {
-      HStack(spacing: 8) {
-        Text("MyCleanMacTool").font(face(14, .bold))
-        Spacer()
-        if m.configured && !setup && page != .overview && page != .access {
-          Button {
-            page = m.paths.isEmpty ? .settings : .overview
-            if !m.paths.isEmpty { m.scanForRecovery() }
-          } label: {
-            Label("Skanuj Maca", systemImage: "arrow.clockwise")
-          }
-          .buttonStyle(Action(prominent: true))
-          .disabled(m.running == .archive || m.running == .browse)
-        }
-      }.padding(.leading, 94).padding(.trailing, 20).frame(height: 52).background(Color.side)
-      Divider()
+    Group {
       if !m.configured || setup {
         Setup { archive in
           setup = false
           page = archive ? .archive : .overview
-        }
+        }.padding(.top, 40)
       } else {
         HStack(spacing: 0) {
           sidebar
           Divider()
-          ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-              if let error = m.storageError ?? m.lastError {
-                Text(error).foregroundStyle(Color.amber)
-              }
-              switch page {
-              case .overview:
-                RecoveryScreen(page: $page)
-                AccessReminder(access: m.access, page: $page)
-              case .usage:
-                Dashboard(hours: $hours, page: $page)
-              case .monitor: TimelineViewScreen(hours: $hours)
-              case .development: DevScreen(page: $page)
-              case .folders: Browser()
-              case .diagnostics: Diagnostics()
-              case .archive: ArchiveScreen(page: $page)
-              case .access: AccessScreen(access: m.access, page: $page)
-              case .settings: Preferences(setup: $setup)
-              }
-            }.padding(.horizontal, page == .overview ? 40 : 28)
-              .padding(.vertical, page == .overview ? 34 : 24)
-          }.id(page).frame(maxWidth: .infinity)
+          VStack(spacing: 0) {
+            topBar
+            Divider()
+            content
+            if page != .overview {
+              Divider()
+              statusBar
+            }
+          }.background(page == .overview ? Color.adaptive(0xFFFFFF, 0x050305) : Color.canvas)
         }
-        Divider()
-        HStack(spacing: 12) {
-          Circle().fill(m.recording ? Color.good : Color.muted).frame(width: 6, height: 6)
-          Text(m.recording ? "Monitoring aktywny" : "Monitoring wyłączony")
-          if m.running != nil && !(page == .overview && m.recoveryScanning) {
-            Divider().frame(height: 12)
-            ProgressView().controlSize(.small)
-            Text(m.running == .watch ? "Skanowanie folderów w tle" : m.progress)
-              .lineLimit(1).truncationMode(.middle).help(m.progress)
-            Button("Anuluj") { m.cancel() }.buttonStyle(.plain).foregroundStyle(Color.actionTint)
-          }
-          Spacer()
-          if let s = m.live {
-            Button {
-              m.tick()
-            } label: {
-              Label("Wolne \(bytes(s.free)) z \(bytes(s.total))", systemImage: "arrow.clockwise")
-            }.buttonStyle(.plain).help("Odśwież pomiar dysku · \(stamp(s))").keyboardShortcut("r")
-          }
-        }.small().padding(.horizontal, 16).frame(height: 32).background(Color.side)
       }
     }.frame(minWidth: 1050, minHeight: 660).background(Color.canvas).ignoresSafeArea(
       .container, edges: .top
     )
     .foregroundStyle(Color.ink).font(face()).tint(.actionTint).buttonStyle(Action())
-    .onChange(of: page) { old, _ in if old == .access { reviewed = true } }
+    .onChange(of: page) { old, _ in
+      if old == .access { reviewed = true }
+      selection = nil
+    }
     .alert(
       "MyCleanMacTool",
       isPresented: Binding(get: { m.message != nil }, set: { if !$0 { m.message = nil } })
@@ -273,26 +229,163 @@ struct Shell: View {
     }
   }
 
-  private var sidebar: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      ForEach(Page.allCases, id: \.self) { item in
-        if item == .monitor || item == .access { Divider().padding(.vertical, 8) }
-        let active = page == item
+  private var content: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 22) {
+        if let error = m.storageError ?? m.lastError {
+          Text(error).foregroundStyle(Color.amber)
+            .padding(.horizontal, page == .overview ? 32 : 0)
+        }
+        switch page {
+        case .overview:
+          RecoveryScreen(page: $page, selection: $selection)
+          AccessReminder(access: m.access, page: $page).padding(.horizontal, 32)
+        case .usage:
+          Dashboard(hours: $hours, page: $page)
+        case .monitor: TimelineViewScreen(hours: $hours)
+        case .development: DevScreen(page: $page)
+        case .folders: Browser()
+        case .diagnostics: Diagnostics()
+        case .archive: ArchiveScreen(page: $page)
+        case .access: AccessScreen(access: m.access, page: $page)
+        case .settings: Preferences(setup: $setup)
+        }
+
+      }.padding(.horizontal, page == .overview ? 0 : 28)
+        .padding(.vertical, page == .overview ? 0 : 24)
+    }.id(page).frame(maxWidth: .infinity)
+      .disabled(selection != nil)
+      .accessibilityHidden(selection != nil)
+      .overlay(alignment: .trailing) {
+        if let selection, page == .overview, let result = m.snapshots.last?.recovery {
+          Color.black.opacity(0.25).onTapGesture { self.selection = nil }.accessibilityHidden(true)
+          AutoCareInspector(
+            groups: result.groups.filter {
+              selection.category == nil || selection.category == $0.id
+            },
+            category: selection.category,
+            partial: result.partial, previous: m.recoveryError != nil || m.recoveryScanning,
+            close: { self.selection = nil }
+          ).frame(width: 398).shadow(color: .black.opacity(0.12), radius: 16)
+        }
+      }
+  }
+
+  private var topBar: some View {
+    HStack(spacing: 10) {
+      Text(page.rawValue).font(face(14, .semibold))
+      if page == .overview {
+        if let snap = m.snapshots.last, snap.recovery != nil {
+          Text(
+            "Skan · "
+              + snap.sample.date.formatted(
+                .dateTime.day().month().hour().minute().locale(Locale(identifier: "pl_PL")))
+          ).font(face(12.5))
+            .foregroundStyle(CarePalette.secondary)
+        }
+        Spacer()
+        if m.running != nil && !m.recoveryScanning {
+          ProgressView().controlSize(.small)
+          Button("Anuluj") { m.cancel() }.buttonStyle(.plain)
+            .font(face(13)).help("Anuluj trwający skan")
+        }
+        Label("Bez usuwania", systemImage: "checkmark.shield")
+          .font(face(12)).foregroundStyle(CarePalette.secondary)
+          .padding(.horizontal, 11).padding(.vertical, 5)
+          .background(CarePalette.pill, in: Capsule())
+          .overlay(Capsule().strokeBorder(CarePalette.line))
+          .help("Skan nie zmienia plików.")
+      } else {
+        Spacer()
+        if page != .access {
+          Button {
+            page = m.paths.isEmpty ? .settings : .overview
+            if !m.paths.isEmpty { m.scanForRecovery() }
+          } label: {
+            Label("Skanuj Maca", systemImage: "arrow.clockwise")
+          }.buttonStyle(Action(prominent: true))
+            .disabled(m.running == .archive || m.running == .browse)
+        }
+      }
+    }.padding(.horizontal, 28).frame(height: 52)
+  }
+
+  private var statusBar: some View {
+    HStack(spacing: 12) {
+      Circle().fill(m.recording ? Color.good : Color.muted).frame(width: 6, height: 6)
+      Text(m.recording ? "Monitoring aktywny" : "Monitoring wyłączony")
+      if m.running != nil {
+        Divider().frame(height: 12)
+        ProgressView().controlSize(.small)
+        Text(m.running == .watch ? "Skanowanie folderów w tle" : m.progress)
+          .lineLimit(1).truncationMode(.middle).help(m.progress)
+        Button("Anuluj") { m.cancel() }.buttonStyle(.plain).foregroundStyle(Color.actionTint)
+      }
+      Spacer()
+      if let s = m.live {
         Button {
-          page = item
+          m.tick()
         } label: {
-          HStack(spacing: 10) {
-            Image(systemName: item.icon).font(.system(size: 15)).frame(width: 17)
-            Text(item.rawValue).font(face(14, active ? .semibold : .regular))
-          }.foregroundStyle(active ? Color.selectedText : .ink)
-            .padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 36)
-            .background(active ? Color.selectedRow : .clear, in: RoundedRectangle(cornerRadius: 8))
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+          Label("Wolne \(bytes(s.free)) z \(bytes(s.total))", systemImage: "arrow.clockwise")
+        }.buttonStyle(.plain).help("Odśwież pomiar dysku · \(stamp(s))").keyboardShortcut("r")
+      }
+    }.small().padding(.horizontal, 16).frame(height: 32).background(Color.side)
+
+  }
+
+  private var sidebar: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(spacing: 10) {
+        Image(systemName: "desktopcomputer").foregroundStyle(.white)
+          .frame(width: 28, height: 28).background(
+            Color(0x424045), in: RoundedRectangle(cornerRadius: 7))
+        Text("MyCleanMacTool").font(face(14, .semibold)).tracking(-0.2)
+      }.padding(.horizontal, 8).padding(.bottom, 20)
+      ForEach(Page.allCases, id: \.self) { item in
+        if item == .monitor { Divider().padding(.horizontal, 8).padding(.vertical, 10) }
+        NavigationItem(item: item, page: $page)
       }
       Spacer(minLength: 4)
-    }.padding(.horizontal, 12).padding(.vertical, 16).frame(width: 220).background(Color.side)
+      Divider()
+      HStack(spacing: 8) {
+        Circle().fill(Color.adaptive(0x198859, 0x34D399)).frame(width: 7, height: 7)
+        Text("Tylko odczyt").font(face(12)).foregroundStyle(CarePalette.secondary)
+      }.padding(.top, 10).padding(.horizontal, 10)
+    }.padding(.horizontal, 12).padding(.top, 52).padding(.bottom, 18)
+      .frame(width: 236).background(Color.adaptive(0xF5F3F8, 0x070407))
+  }
+}
+
+private struct NavigationItem: View {
+  let item: Page
+  @Binding var page: Page
+  @State private var hovered = false
+
+  var body: some View {
+    let active = page == item
+    let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+    Button {
+      page = item
+    } label: {
+      HStack(spacing: 10) {
+        Image(systemName: item.icon).font(.system(size: 15)).frame(width: 17)
+          .foregroundStyle(active ? CarePalette.violet : CarePalette.secondary)
+        Text(item.rawValue).font(face(13.5, active ? .medium : .regular))
+        Spacer()
+        if active {
+          Circle().fill(CarePalette.glow).frame(width: 6, height: 6)
+            .shadow(color: CarePalette.glow.opacity(0.7), radius: 4)
+        }
+      }.foregroundStyle(active || hovered ? CarePalette.ink : CarePalette.secondary)
+        .padding(.horizontal, 10).frame(height: 37)
+        .background(
+          active ? Color.adaptive(0xEAE2F7, 0x211C24) : (hovered ? CarePalette.hover : .clear),
+          in: shape
+        )
+        .overlay(shape.strokeBorder(active ? Color.adaptive(0xDFD4F1, 0x2F2834) : .clear))
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+      .onHover { hovered = $0 }
   }
 }
 

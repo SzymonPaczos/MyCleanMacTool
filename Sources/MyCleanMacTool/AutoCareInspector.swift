@@ -1,0 +1,103 @@
+import SwiftUI
+
+struct AutoCareDetails {
+  struct Row: Identifiable {
+    let entry: Entry
+    let category: String
+    var id: String { entry.path }
+  }
+  let rows: [Row]
+  let totalBytes: Int64
+  let count: Int
+
+  init(groups: [RecoveryGroup]) {
+    totalBytes = groups.reduce(0) { $0 + $1.bytes }
+    count = groups.reduce(0) { $0 + $1.count }
+    // A snapshot stores only the largest entries per category, even if the total covers more.
+    let entries: [Row] = groups.flatMap { group in
+      group.largest.map { Row(entry: $0, category: group.title) }
+    }
+    rows = entries.sorted { a, b in
+      if a.entry.bytes == b.entry.bytes { return a.entry.path < b.entry.path }
+      return a.entry.bytes > b.entry.bytes
+    }
+  }
+}
+
+struct AutoCareInspector: View {
+  let groups: [RecoveryGroup]
+  let category: String?
+  let partial: Bool
+  let previous: Bool
+  let close: () -> Void
+
+  var body: some View {
+    let details = AutoCareDetails(groups: groups)
+    VStack(alignment: .leading, spacing: 16) {
+      HStack {
+        Text(category ?? "Wszystkie foldery").font(face(16, .semibold))
+        Spacer()
+        Button(action: close) {
+          Image(systemName: "xmark").font(.system(size: 13)).frame(width: 28, height: 28)
+            .box(CarePalette.pill, radius: 7)
+        }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
+          .help("Zamknij podgląd").accessibilityLabel("Zamknij podgląd")
+      }
+      Divider()
+      HStack(alignment: .firstTextBaseline) {
+        Text(bytes(details.totalBytes)).font(face(32, .light)).tracking(-1.2)
+          .lineLimit(1).minimumScaleFactor(0.65)
+        Spacer()
+        Text("Tylko podgląd").font(face(12, .medium)).foregroundStyle(Color.good)
+      }
+      if previous || partial {
+        Text(
+          [previous ? "Poprzedni szacunek" : nil, partial ? "Wynik częściowy" : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+        ).font(face(12)).foregroundStyle(Color.amber)
+      }
+      if category != nil, let detail = groups.first?.detail {
+        Text(detail).font(face(13)).foregroundStyle(CarePalette.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      if details.rows.count < details.count {
+        Text(
+          "Pokazano \(details.rows.count) z \(details.count) folderów. Skan zapisuje największe w każdej kategorii."
+        )
+        .font(face(12)).foregroundStyle(CarePalette.secondary)
+      }
+      ScrollView {
+        LazyVStack(spacing: 0) {
+          Divider()
+          ForEach(details.rows) { row in
+            HStack(spacing: 10) {
+              VStack(alignment: .leading, spacing: 4) {
+                if category == nil {
+                  Text(row.category).font(face(12)).foregroundStyle(CarePalette.secondary)
+                }
+                Text(short(row.entry.path)).font(face(13))
+                  .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                  .help(row.entry.path)
+              }
+              Spacer(minLength: 0)
+              Text(bytes(row.entry.bytes)).font(face(13, .medium)).monospacedDigit().fixedSize()
+              Button {
+                NSWorkspace.shared.activateFileViewerSelecting([
+                  URL(fileURLWithPath: row.entry.path)
+                ])
+              } label: {
+                Image(systemName: "folder").frame(width: 30, height: 30)
+                  .box(CarePalette.pill, radius: 8)
+              }
+              .buttonStyle(.plain).help("Pokaż w Finderze")
+              .accessibilityLabel("Pokaż w Finderze " + short(row.entry.path))
+            }.padding(.vertical, 13)
+            Divider()
+          }
+        }
+      }
+    }
+    .foregroundStyle(CarePalette.ink).padding(.horizontal, 24).padding(.vertical, 22)
+    .background(Color.adaptive(0xFFFFFF, 0x080508))
+  }
+}

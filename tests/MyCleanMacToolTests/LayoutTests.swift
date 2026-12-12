@@ -5,6 +5,24 @@ import XCTest
 @testable import MyCleanMacTool
 
 final class LayoutTests: XCTestCase {
+  func testAutoCareRanksAcrossCategoriesAndPreservesTotalsForTruncatedLists() {
+    let a = RecoveryGroup(
+      title: "A", detail: "", bytes: 190, count: 3,
+      largest: [
+        Entry(path: "/fixture/z", bytes: 100, files: 1),
+        Entry(path: "/fixture/b", bytes: 80, files: 1),
+      ])
+    let b = RecoveryGroup(
+      title: "B", detail: "", bytes: 180, count: 1,
+      largest: [Entry(path: "/fixture/a", bytes: 180, files: 1)])
+    let details = AutoCareDetails(groups: [a, b])
+    XCTAssertEqual(details.rows.map { $0.entry.path }, ["/fixture/a", "/fixture/z", "/fixture/b"])
+    XCTAssertEqual(details.rows.map { $0.category }, ["B", "A", "A"])
+    XCTAssertEqual(details.totalBytes, 370)
+    XCTAssertEqual(details.count, 4)
+    XCTAssertTrue(AutoCareDetails(groups: []).rows.isEmpty)
+  }
+
   @MainActor
   func testScreensFitMinimumContentWidthWithoutOpeningAWindow() throws {
     let font = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -45,7 +63,7 @@ final class LayoutTests: XCTestCase {
         Report(path: "/fixture", volume: sample.disk, bytes: 128, skipped: 1, recovery: [preview])
       ])
     let screens = [
-      AnyView(RecoveryScreen(page: .constant(.overview)).padding(.horizontal, 12)),
+      AnyView(RecoveryScreen(page: .constant(.overview), selection: .constant(nil))),
       AnyView(AccessScreen(access: model.access, page: .constant(.access))),
       AnyView(Dashboard(hours: .constant(24), page: .constant(.usage))),
       AnyView(ArchiveScreen(page: .constant(.archive))),
@@ -54,10 +72,12 @@ final class LayoutTests: XCTestCase {
       for (index, screen) in screens.enumerated() {
         let view = NSHostingController(
           rootView:
-            ScrollView { VStack(alignment: .leading) { screen }.padding(.horizontal, 28) }
+            ScrollView {
+              VStack(alignment: .leading) { screen }.padding(.horizontal, index == 0 ? 0 : 28)
+            }
             .environment(\.colorScheme, scheme).environmentObject(model).buttonStyle(Action()).font(
               face()))
-        for width: CGFloat in [829, 989] {
+        for width: CGFloat in [813, 973] {
           let fit = view.sizeThatFits(in: CGSize(width: width, height: 576))
           XCTAssertLessThanOrEqual(fit.width, width + 1, "Screen \(index)")
           XCTAssertGreaterThan(fit.height, 0)

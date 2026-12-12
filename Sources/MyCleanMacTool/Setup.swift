@@ -139,7 +139,7 @@ struct Roots: View {
       m.message = "Ten zakres pokrywa się z wybranym folderem. Wybierz tylko jeden poziom."
     } else if (try? Scanner.volume(path)) != (try? Scanner.volume(Monitor.home)) {
       m.message =
-        "Do obserwacji wybierz folder z dysku domowego. Inne dyski sprawdzisz w zakładce Archiwum zewnętrzne."
+        "Do obserwacji wybierz folder z dysku domowego. Inne dyski sprawdzisz w zakładce Archiwum."
     } else {
       selected.append(path)
     }

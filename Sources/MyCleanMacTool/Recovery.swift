@@ -76,6 +76,9 @@ struct RecoveryIndex {
     case npm = "Pamięć podręczna npm"
     case pip = "Pamięć podręczna pip"
     case yarn = "Pamięć podręczna Yarn"
+    case homebrew = "Pobrane pakiety Homebrew"
+    case pipTools = "Pamięć podręczna pip-tools"
+    case playwright = "Pliki instalacyjne Playwright"
     case gradle = "Pamięć podręczna Gradle"
     case apps = "Pamięć podręczna aplikacji"
     case swift = "Pliki kompilacji Swift"
@@ -86,6 +89,15 @@ struct RecoveryIndex {
       switch self {
       case .npm, .pip, .yarn:
         return "Kolejna instalacja może wymagać pobrania pakietów z sieci."
+      case .homebrew:
+        return
+          "Wliczamy wybrane archiwa w downloads. Homebrew może pobrać je ponownie przy instalacji."
+      case .pipTools:
+        return
+          "Wliczamy pamięć zależności i pobrane pakiety. Kolejne uruchomienie pip-compile może wymagać dostępu do sieci."
+      case .playwright:
+        return
+          "Wliczamy wybrane składniki instalacji przeglądarek testowych i FFmpeg. Przed kolejnym testem może być konieczna ponowna instalacja przez Playwright. Pomijamy profile i sesje."
       case .gradle:
         return "Gradle może ponownie pobierać zależności i dłużej budować projekty."
       case .apps:
@@ -104,6 +116,7 @@ struct RecoveryIndex {
 
   private enum Mode {
     case outside, blocked, counting, swiftBuild, swiftTarget, swiftOutputs, derived, xcodeProject
+    case homebrew, pipTools, pipPackages, browserCache, browserRevision, browserFiles
   }
 
   private struct Frame {
@@ -112,6 +125,7 @@ struct RecoveryIndex {
     var startBytes: Int64 = 0
     var startFiles = 0
     var repository = false
+    var installed = false
     var swiftManifest = false
     var nodeManifest = false
     var swiftBuild: Entry?
@@ -135,12 +149,38 @@ struct RecoveryIndex {
   private static let forbidden: Set<String> = [
     ".git", "node_modules", ".venv", ".Trash", ".Trashes", "SourcePackages",
     "com.docker.docker", "CloudStorage", "Mobile Documents", "Backups.backupdb",
+    "ms-playwright-mcp", "com.apple.Safari", "com.apple.Safari.WebApp", "com.google.Chrome",
+    "org.mozilla.firefox",
   ]
 
   private static let apps: Set<String> = [
-    "com.apple.Safari", "com.apple.dt.Xcode", "com.google.Chrome",
-    "com.microsoft.VSCode", "org.mozilla.firefox", "com.apple.Safari.WebApp",
+    "com.apple.dt.Xcode", "com.microsoft.VSCode",
   ]
+
+  // Match download conventions, never arbitrary documents under a cache root.
+  // Homebrew/brew docs/Tips-and-Tricks.md and pypa/pip-tools piptools/cache.py.
+  private static let brewArchive = #/[0-9a-f]{64}--.+\.(?:tar\.(?:gz|bz2|xz|zst)|tgz|zip|dmg|pkg)/#
+  private static let depCache = #/depcache-(?:cp|pp|ip|jy)[0-9]+\.[0-9]+\.json/#
+  private static let pythonArchive = #/.+-[0-9][^/]*\.(?:whl|tar\.gz)/#
+
+  // microsoft/playwright packages/playwright-core/src/server/registry/index.ts
+  // Persistent MCP profiles can live beside installations. Never match mcp-*.
+  private static let browserRevision =
+    #/(?:chromium|chromium_headless_shell|firefox|ffmpeg)-[0-9]+/#
+  private static let browserFiles: Set<String> = [
+    "Google Chrome for Testing", "Google Chrome for Testing Framework", "Chromium",
+    "Chromium Framework", "chrome-headless-shell", "headless_shell", "firefox", "XUL",
+    "libmozglue.dylib", "omni.ja", "resources.pak", "icudtl.dat", "libEGL.dylib", "libGLESv2.dylib",
+  ]
+
+  private func browserRoot(_ name: String, path: UnsafePointer<CChar>) -> Mode? {
+    let prefix = home + "/Library/Caches/ms-playwright"
+    let full = String(cString: path)
+    if full == prefix { return caches ? .browserCache : .blocked }
+    guard full.hasPrefix(prefix + "/") else { return nil }
+    return caches && full == prefix + "/" + name && name.wholeMatch(of: Self.browserRevision) != nil
+      ? .browserRevision : .blocked
+  }
 
   private static let swiftSuffixes: Set<String> = [
     ".o", ".dia", ".swiftdeps", ".swiftmodule", ".swiftdoc", ".swiftsourceinfo",
@@ -149,6 +189,11 @@ struct RecoveryIndex {
 
   private func source(_ depth: Int, name: String, path: UnsafePointer<CChar>) -> Kind? {
     switch name {
+    case "downloads":
+      return caches && String(cString: path) == home + "/Library/Caches/Homebrew/downloads"
+        ? .homebrew : nil
+    case "pip-tools":
+      return caches && String(cString: path) == home + "/Library/Caches/pip-tools" ? .pipTools : nil
     case "_cacache":
       return String(cString: path) == home + "/.npm/_cacache" ? .npm : nil
     case "caches":
@@ -191,13 +236,46 @@ struct RecoveryIndex {
     } else {
       switch parent {
       case .outside:
+        if depth == 0 || name == "ms-playwright",
+          let mode = browserRoot(name, path: path)
+        {
+          frame.mode = mode
+          if mode == .browserRevision { frame.source = .playwright }
+          break
+        }
         frame.source = source(depth, name: name, path: path)
         switch frame.source {
+        case .homebrew: frame.mode = .homebrew
+        case .pipTools: frame.mode = .pipTools
         case .swift: frame.mode = .swiftBuild
         case .xcode: frame.mode = .derived
         case .none: break
         default: frame.mode = .counting
         }
+      case .homebrew: frame.mode = .blocked
+      case .pipTools: frame.mode = name == "pkgs" ? .pipPackages : .blocked
+      case .pipPackages:
+        frame.mode =
+          (name.count == 2 || name.count == 50) && name.allSatisfy(\.isHexDigit)
+          ? .pipPackages : .blocked
+      case .browserCache:
+        if name.wholeMatch(of: Self.browserRevision) != nil {
+          frame.mode = .browserRevision
+          frame.source = .playwright
+        } else {
+          frame.mode = .blocked
+        }
+      case .browserRevision:
+        switch name {
+        case "chrome-mac", "chrome-mac-arm64", "chrome-mac-x64", "chrome-headless-shell-mac-arm64",
+          "chrome-headless-shell-mac-x64", "chrome-mac-headless-shell", "firefox":
+          frame.mode = .browserFiles
+        default: frame.mode = .blocked
+        }
+      case .browserFiles:
+        frame.mode =
+          name == "Default" || name == "User Data" || name.hasPrefix("Profile ")
+          ? .blocked : .browserFiles
       case .swiftBuild, .swiftTarget:
         // Exclude dependency checkouts, editable sources and repositories.
         if name == "debug" || name == "release" {
@@ -234,6 +312,17 @@ struct RecoveryIndex {
     guard depth > 0 else { return }
     let parent = depth - 1
     switch frames[parent].mode {
+    case .homebrew:
+      guard String(cString: name).wholeMatch(of: Self.brewArchive) != nil else { return }
+    case .pipTools:
+      guard String(cString: name).wholeMatch(of: Self.depCache) != nil else { return }
+    case .pipPackages:
+      guard String(cString: name).wholeMatch(of: Self.pythonArchive) != nil else { return }
+    case .browserRevision:
+      if strcmp(name, "INSTALLATION_COMPLETE") == 0 { frames[parent].installed = true }
+      guard strcmp(name, "ffmpeg-mac") == 0 else { return }
+    case .browserFiles:
+      guard Self.browserFiles.contains(String(cString: name)) else { return }
     case .outside:
       if name.pointee == 80 && strcmp(name, "Package.swift") == 0 {
         frames[parent].swiftManifest = true
@@ -241,25 +330,29 @@ struct RecoveryIndex {
       if name.pointee == 112 && strcmp(name, "package.json") == 0 {
         frames[parent].nodeManifest = true
       }
+      return
     case .swiftOutputs:
       guard let suffix = strrchr(name, 46), Self.swiftSuffixes.contains(String(cString: suffix))
       else { return }
       fallthrough
     case .counting:
-      guard size > 0, strcasecmp(name, ".git") != 0,
-        strcasecmp(name, "Docker.raw") != 0, strcasecmp(name, "Docker.qcow2") != 0
-      else { return }
-      bytes += size
-      files += 1
-    default: break
+      break
+    default: return
     }
+    guard size > 0, strcasecmp(name, ".git") != 0,
+      strcasecmp(name, "Docker.raw") != 0, strcasecmp(name, "Docker.qcow2") != 0
+    else { return }
+    bytes += size
+    files += 1
   }
 
   mutating func leave(_ depth: Int, path: UnsafePointer<CChar>) {
     let frame = frames[depth]
     // A Git marker may appear last. Discard its entire subtree inside a candidate.
     // Outside candidates a project may itself be a worktree with its own build outputs.
-    if frame.repository && frame.mode != .outside {
+    if frame.repository && frame.mode != .outside
+      || (frame.mode == .browserRevision && !frame.installed)
+    {
       bytes = frame.startBytes
       files = frame.startFiles
       return

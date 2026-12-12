@@ -145,7 +145,7 @@ struct AccessScreen: View {
     VStack(alignment: .leading, spacing: 16) {
       HStack(spacing: 16) {
         Heading("Dostępy", "Sam wybierasz, które foldery uwzględnić. Każdy krok możesz pominąć.")
-        Button("Przejdź do przeglądu") { page = .overview }.buttonStyle(.plain)
+        Button("Przejdź do Auto Care") { page = .overview }.buttonStyle(.plain)
           .foregroundStyle(Color.actionTint)
         Button("Skanuj Maca") {
           page = m.paths.isEmpty ? .settings : .overview

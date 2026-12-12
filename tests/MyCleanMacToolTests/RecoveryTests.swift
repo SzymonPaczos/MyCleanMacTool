@@ -62,7 +62,7 @@ final class RecoveryTests: XCTestCase {
   }
 
   func testCacheAndDeveloperScopeAreExplicit() throws {
-    let app = try write("Library/Caches/com.apple.Safari/data")
+    let app = try write("Library/Caches/com.apple.dt.Xcode/data")
     let pip = try write("Library/Caches/pip/payload")
     let build = try write("Library/Developer/Xcode/DerivedData/App/Build/objects")
     let index = try write("Library/Developer/Xcode/DerivedData/ModuleCache.noindex/objects")
@@ -76,6 +76,84 @@ final class RecoveryTests: XCTestCase {
     let all = try scan(enabled: [.caches, .developer])
     XCTAssertEqual(snapshot([all]).recovery?.bytes, app + pip + build + index)
     XCTAssertFalse(try XCTUnwrap(snapshot([all]).recovery).partial)
+  }
+
+  func testBrewCountsOnlyRecognizableDownloadedArchivesUnderExactCacheRoot() throws {
+    let directory = "Library/Caches/Homebrew/downloads/"
+    let hash = String(repeating: "ab", count: 32)
+    let archive = hash + "--tool-2.0.arm64_sonoma.bottle.tar.gz"
+    let size = try write(directory + archive)
+    for other in [
+      directory + "notes.zip", directory + hash + "--private.pdf",
+      directory + archive + ".incomplete",
+      directory + "nested/" + archive, "Library/Caches/Homebrew/" + archive,
+      "Library/Caches/Homebrew/docs/notes", "project/" + directory + archive,
+    ] { try write(other) }
+    XCTAssertEqual(snapshot([try scan()]).recovery?.bytes, 0)
+    let estimate = try XCTUnwrap(snapshot([try scan(enabled: [.caches])]).recovery)
+    XCTAssertEqual(estimate.bytes, size)
+    XCTAssertEqual(estimate.groups.first?.largest.first?.files, 1)
+  }
+
+  func testPipToolsCountsOnlyDependencyMetadataAndPackageArchives() throws {
+    let prefix = "Library/Caches/pip-tools/"
+    let dep = try write(prefix + "depcache-cp3.12.json")
+    let wheel = try write(
+      prefix + "pkgs/aa/12/ef/" + String(repeating: "a", count: 50)
+        + "/example-2.0-py3-none-any.whl")
+    let archive = try write(prefix + "pkgs/project-1.0.tar.gz")
+    for other in [
+      "depcache-private.json", "pyproject.toml", "pkgs/private.pdf", "pkgs/notes/file-1.0.tar.gz",
+    ] {
+      try write(prefix + other)
+    }
+    XCTAssertEqual(snapshot([try scan()]).recovery?.bytes, 0)
+    let estimate = try XCTUnwrap(snapshot([try scan(enabled: [.caches])]).recovery)
+    XCTAssertEqual(estimate.bytes, dep + wheel + archive)
+    XCTAssertEqual(estimate.groups.first?.largest.first?.files, 3)
+  }
+
+  func testPlaywrightOnlyCountsInstalledBinariesAndSkipsProfiles() throws {
+    let cache = "Library/Caches/ms-playwright"
+    let version = cache + "/chromium-1345"
+    let app = version + "/chrome-mac-arm64/Google Chrome for Testing.app/Contents"
+    let browser = try write(app + "/MacOS/Google Chrome for Testing")
+    let engine = try write(app + "/Frameworks/Google Chrome for Testing Framework")
+    try write(version + "/INSTALLATION_COMPLETE")
+    try write(cache + "/ffmpeg-1012/INSTALLATION_COMPLETE")
+    let codec = try write(cache + "/ffmpeg-1012/ffmpeg-mac")
+    for other in [
+      app + "/Resources/photo.jpg", app + "/Default/Chromium", version + "/Default/History",
+      cache + "/firefox-1320/firefox/Nightly.app/Contents/MacOS/XUL",
+      cache + "/chromium-backup/INSTALLATION_COMPLETE",
+      cache + "/chromium-backup/chrome-mac/Chromium",
+      cache + "/mcp-chrome-ec01/Default/Cookies", cache + "/.links/entry",
+      cache + "/profile/Login Data",
+      cache + "-mcp/mcp-chrome-1234/Default/Cookies",
+      cache + "-mcp/ffmpeg-1012/INSTALLATION_COMPLETE",
+      cache + "-mcp/ffmpeg-1012/ffmpeg-mac",
+    ] { try write(other) }
+    XCTAssertEqual(snapshot([try scan()]).recovery?.bytes, 0)
+    let estimate = try XCTUnwrap(snapshot([try scan(enabled: [.caches])]).recovery)
+    XCTAssertEqual(estimate.bytes, browser + engine + codec)
+    XCTAssertEqual(estimate.groups.first?.count, 2)
+    let direct = try scan(home + "/" + version, enabled: [.caches])
+    XCTAssertEqual(snapshot([direct]).recovery?.bytes, browser + engine)
+  }
+
+  func testDirectAndNestedSessionFoldersDoNotLeakIntoProjectEstimates() throws {
+    for name in [
+      "ms-playwright-mcp/mcp-chrome-f00d", "ms-playwright/mcp-chrome-babe",
+      "com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox",
+    ] {
+      let profile = "Library/Caches/" + name + "/Default"
+      try write(profile + "/Cookies")
+      try write(profile + "/package.json")
+      try write(profile + "/.next/cache/index")
+      let direct = try scan(home + "/" + profile, enabled: [.caches])
+      XCTAssertEqual(snapshot([direct]).recovery?.bytes, 0)
+    }
+    XCTAssertEqual(snapshot([try scan(enabled: [.caches])]).recovery?.bytes, 0)
   }
 
   func testProjectMarkersRequiredAndGeneratedOutputsOnly() throws {
