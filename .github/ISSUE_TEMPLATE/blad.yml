@@ -1,0 +1,23 @@
+name: Zgłoszenie błędu
+description: Opisz problem z działającą częścią projektu.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Zgłoszenie jest publiczne. Usuń dane osobowe i nazwy plików. Nie ponawiaj operacji grożącej utratą danych."
+  - type: input
+    id: wersja
+    attributes:
+      label: Wersja systemu i wersja programu lub identyfikator commitu
+  - type: textarea
+    id: kroki
+    attributes:
+      label: Co się stało i jakie czynności do tego doprowadziły?
+    validations:
+      required: true
+  - type: textarea
+    id: wynik
+    attributes:
+      label: Jaki powinien być wynik?
+    validations:
+      required: true

@@ -1,0 +1,4 @@
+interface:
+  display_name: "MyClean · notatki agentów"
+  short_description: "Przekazuj stan pracy i zależności między agentami"
+  default_prompt: "Użyj $myclean-handoff, żeby odczytać ostatnie notatki projektu i wskazać aktywne zależności."

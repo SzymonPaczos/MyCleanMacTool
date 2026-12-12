@@ -1,0 +1,25 @@
+name: Pomysł lub przykład z własnego dysku
+description: Opisz zadanie, które chcesz wykonać na Macu.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "Zgłoszenie jest publiczne. Użyj fikcyjnych nazw, bez adresów e-mail, numerów seryjnych, pełnych ścieżek i zrzutów prywatnych danych."
+  - type: textarea
+    id: potrzeba
+    attributes:
+      label: Co chcesz osiągnąć?
+      placeholder: Mam kilka kopii folderów ze zdjęciami i chcę rozpoznać, które były edytowane.
+    validations:
+      required: true
+  - type: textarea
+    id: kontekst
+    attributes:
+      label: Przykładowy układ i ograniczenia
+      description: Jeśli ma to znaczenie, podaj rodzaj dysku, system plików i przybliżony rozmiar danych.
+  - type: textarea
+    id: wynik
+    attributes:
+      label: Po czym poznasz, że funkcja działa? Co ma pozostać bez zmian?
+    validations:
+      required: true

@@ -1,0 +1,16 @@
+.DS_Store
+__pycache__/
+*.pyc
+.build/
+DerivedData/
+xcuserdata/
+.env
+.env.*
+*.sqlite*
+*.db
+
+# Materiały robocze, prywatne pomiary i zrzuty aplikacji referencyjnej.
+/.local/
+/pomysly/
+/prototypy/
+/docs/cleanmymac/
