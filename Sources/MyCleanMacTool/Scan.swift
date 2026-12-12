@@ -125,13 +125,18 @@ enum Scanner {
         projects.enter(depth, name: String(cString: name), bytes: report.bytes, files: report.files)
       }
       if let scope, kind == FTS_D {
-        let photoPackage = String(cString: name).lowercased().hasSuffix(".photoslibrary")
+        let directory = String(cString: name).lowercased()
+        let package: String? =
+          directory.hasSuffix(".photoslibrary")
+          ? "Biblioteka Zdjęć"
+          : (directory.hasSuffix(".musiclibrary") || directory.hasSuffix(".tvlibrary")
+            || directory.hasSuffix(".imovielibrary") ? "Biblioteka multimediów" : nil)
         let area = depth <= 3 ? scope.excluded(String(cString: node.fts_path)) : nil
-        if photoPackage || area != nil {
+        if package != nil || area != nil {
           fts_set(stream, ptr, FTS_SKIP)
-          let label = area?.rawValue ?? "Photos Library"
+          let label = area?.rawValue ?? package ?? "Multimedia"
           if excluded.insert(label).inserted {
-            skip("Poza zakresem • " + (area?.title ?? "Biblioteka Zdjęć") + " • zobacz Dostępy")
+            skip("Poza zakresem • " + (area?.title ?? label) + " • zobacz Dostępy")
           }
           continue
         }

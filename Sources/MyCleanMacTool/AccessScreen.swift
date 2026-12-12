@@ -79,7 +79,9 @@ struct AccessScreen: View {
       Text(
         "Dla szerszej diagnostyki możesz dodać MyCleanMacTool w Ustawieniach systemowych → Prywatność i ochrona → Pełny dostęp do dysku. To szerokie uprawnienie jest opcjonalne. System może wymagać ponownego uruchomienia aplikacji."
       ).small()
-      ForEach([Area.docker, .cloud, .icloud, .trash, .library]) { area in row(area) }
+      ForEach([Area.docker, .developer, .caches, .logs, .cloud, .icloud, .trash, .library]) {
+        area in row(area)
+      }
       Button("Otwórz Pełny dostęp do dysku") { access.privacy("AllFiles") }
     }
     Panel("5  •  Dyski zewnętrzne i sieciowe", "externaldrive") {

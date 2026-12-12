@@ -21,16 +21,17 @@ final class AccessTests: XCTestCase {
     }
     var scope = AccessScope(home: dir.path, enabled: [])
     let first = try Scanner.scan(dir.path, development: true, scope: scope).0
-    XCTAssertEqual(first.files, 2)
+    XCTAssertEqual(first.files, 1)
+    XCTAssertTrue(first.excluded?.contains("Library") == true)
     XCTAssertNil(first.entries.first { $0.name == "Downloads" })
     let downloads = dir.appendingPathComponent("Downloads").path
     XCTAssertEqual(try Scanner.scan(downloads, scope: scope).0.files, 0)
     XCTAssertEqual(ReadStatus.check(downloads), .enabled)
-    scope.enabled = [.downloads, .pictures, .docker]
+    scope.enabled = [.downloads, .pictures, .docker, .developer]
     let next = try Scanner.scan(dir.path, development: true, scope: scope).0
     XCTAssertEqual(next.files, 5)
     XCTAssertEqual(next.entries.first { $0.name == "Pictures" }?.files, 1)
-    XCTAssertTrue(next.excluded?.contains("Photos Library") == true)
+    XCTAssertTrue(next.excluded?.contains("Biblioteka Zdjęć") == true)
     XCTAssertNotEqual(first.scopeKey, next.scopeKey)
     XCTAssertEqual(try Scanner.scan(downloads, scope: scope).0.files, 1)
     scope.enabled.insert(.library)
@@ -66,6 +67,7 @@ final class AccessTests: XCTestCase {
     XCTAssertNil(policy.excluded("/home/Library/Containers/com.docker.docker/Data"))
     XCTAssertEqual(policy.excluded("/home/Library/Containers/com.docker.docker-other"), .library)
     XCTAssertEqual(policy.excluded("/home/Library/Mail"), .library)
-    XCTAssertNil(policy.excluded("/home/Library/Developer"))
+    XCTAssertEqual(policy.excluded("/home/Library/Developer"), .developer)
+    XCTAssertEqual(policy.excluded("/home/Library/Caches"), .caches)
   }
 }

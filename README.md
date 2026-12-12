@@ -2,7 +2,7 @@
 
 **Co zajęło miejsce na Macu od wczoraj?** MyCleanMacTool pokazuje historię zajętości dysku, zmiany rozmiarów wybranych folderów i niewyjaśnioną część bilansu.
 
-**0.3.0 · wersja testowa na macOS.** Natywna aplikacja SwiftUI. Skaner odczytuje metadane i krótkie wskaźniki Git. Nie przenosi i nie usuwa plików. Podgląd archiwum działa lokalnie. Integracje kont poczty i chmur oraz sterowanie przez asystenta są w planach.
+**0.3.1 · wersja testowa na macOS.** Natywna aplikacja SwiftUI. Skaner odczytuje metadane i krótkie wskaźniki Git. Nie przenosi i nie usuwa plików. Podgląd archiwum działa lokalnie. Integracje kont poczty i chmur oraz sterowanie przez asystenta są w planach.
 
 [Postęp prac](https://github.com/SzymonPaczos/MyCleanMacTool/issues) · [Plan wersji 0.1.0](https://github.com/SzymonPaczos/MyCleanMacTool/milestone/1) · [Zgłoś pomysł lub problem](https://github.com/SzymonPaczos/MyCleanMacTool/issues/new/choose)
 
@@ -26,7 +26,7 @@ Skrypt buduje pakiet dla bieżącego Maca i podpisuje go lokalnie. Możesz skopi
 
 - **Sprawdź i włącz** odczytuje listę plików we wskazanym katalogu. macOS może wówczas poprosić o zgodę. Po udanym teście ten zakres zostanie uwzględniony w kolejnych skanach obserwowanych folderów. Data oznacza wynik ostatniej próby. Podfoldery mogą mieć inne ograniczenia.
 - **Pomiń** lub **Wyłącz** wyklucza zakres z monitoringu. Zgodami systemowymi zarządzasz w Ustawieniach systemowych → Prywatność i ochrona. Po odmowie możesz wybrać **Ustawienia i ponowny test**. Zmiana zakresu zaczyna nową serię porównań folderów i zachowuje wykres dysku.
-- Monitoring domyślnie pomija Biurko, Dokumenty, Pobrane, Obrazy, Muzykę, Filmy, Kosz i większość Biblioteki. Katalogi Developer, Caches i Logs pozostają w zakresie. Docker Desktop, lokalne katalogi chmur oraz pozostałe dane aplikacji mają oddzielne opcje. Test danych aplikacji sprawdza katalog Mail, nie potwierdza pełnego dostępu do całego dysku.
+- Monitoring domyślnie pomija Biurko, Dokumenty, Pobrane, Obrazy, Muzykę, Filmy, Kosz i katalog Biblioteki. Katalogi Developer, Caches i Logs można włączyć niezależnie. Docker Desktop, lokalne katalogi chmur oraz pozostałe dane aplikacji mają oddzielne opcje. Test danych aplikacji sprawdza katalog Mail, nie potwierdza pełnego dostępu do całego dysku.
 - **Zdjęcia** pokazują stan uprawnień PhotoKit. Na życzenie można policzyć widoczne zdjęcia. Ta opcja jest niezależna od folderu Obrazy. Monitoring pomija pakiety `.photoslibrary`.
 - Ręczny wybór folderu w eksploratorze lub archiwum to osobna operacja. Może wywołać systemowe pytanie o dostęp. Żaden pomiar nie wymaga nagrywania ekranu.
 

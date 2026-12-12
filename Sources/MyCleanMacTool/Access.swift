@@ -11,6 +11,9 @@ enum Area: String, CaseIterable, Identifiable {
   case music = "Music"
   case trash = ".Trash"
   case docker = "Library/Containers/com.docker.docker"
+  case developer = "Library/Developer"
+  case caches = "Library/Caches"
+  case logs = "Library/Logs"
   case cloud = "Library/CloudStorage"
   case icloud = "Library/Mobile Documents"
   case library = "Library"
@@ -25,6 +28,9 @@ enum Area: String, CaseIterable, Identifiable {
     case .music: "Muzyka"
     case .trash: "Kosz"
     case .docker: "Docker Desktop"
+    case .developer: "Narzędzia Apple"
+    case .caches: "Pamięć podręczna"
+    case .logs: "Dzienniki aplikacji"
     case .cloud: "Dostawcy chmur"
     case .icloud: "iCloud Drive"
     case .library: "Dane aplikacji"
@@ -40,6 +46,9 @@ enum Area: String, CaseIterable, Identifiable {
     case .music: "music.note"
     case .trash: "trash"
     case .docker: "shippingbox"
+    case .developer: "hammer"
+    case .caches: "archivebox"
+    case .logs: "list.bullet.rectangle"
     case .cloud, .icloud: "icloud"
     case .library: "externaldrive"
     }
@@ -54,6 +63,10 @@ enum Area: String, CaseIterable, Identifiable {
     case .music: "Pliki audio i lokalne biblioteki muzyczne."
     case .trash: "Pliki, które nadal zajmują miejsce. Bez opróżniania."
     case .docker: "Obraz maszyny Docker Desktop. Wymaga dostępu do danych tej aplikacji."
+    case .developer: "Xcode, symulatory, DerivedData i pamięć narzędzi programistycznych."
+    case .caches:
+      "Pliki tymczasowe. Odczyt podfolderów może wywołać dodatkowe pytania systemu o multimedia."
+    case .logs: "Lokalne pliki dzienników. Mierzymy ich rozmiary bez czytania treści."
     case .cloud: "Lokalne kopie u dostawców chmur. Pomijamy dane oznaczone jako zdalne."
     case .icloud: "Dane iCloud zapisane lokalnie na tym Macu."
     case .library:
@@ -102,14 +115,10 @@ struct AccessScope {
     guard path.hasPrefix(home + "/") else { return nil }
     let relative = String(path.dropFirst(home.count + 1))
     let lower = relative.lowercased()
-    if lower == "library" { return nil }
-    if lower == "library/containers" && enabled.contains(.docker) { return nil }
-    for safe in [
-      "library/developer", "library/caches", "library/logs",
-      "library/application support/mycleanmactool",
-    ] {
-      if lower == safe || lower.hasPrefix(safe + "/") { return nil }
+    if lower == "library" {
+      return enabled.contains { $0.rawValue.hasPrefix("Library") } ? nil : .library
     }
+    if lower == "library/containers" && enabled.contains(.docker) { return nil }
     for area in Area.allCases {
       let key = area.rawValue.lowercased()
       if lower == key || lower.hasPrefix(key + "/") { return enabled.contains(area) ? nil : area }
