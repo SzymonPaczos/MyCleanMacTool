@@ -2,18 +2,19 @@
 
 [Uruchomienie](../README.md) · [Plan weryfikacji](plan.md) · [GitHub Issues](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
-**[0.4.0](https://github.com/SzymonPaczos/MyCleanMacTool/commit/da8547f) · macOS 14+ · wersja testowa**
+**[0.5.0](https://github.com/SzymonPaczos/MyCleanMacTool/commit/033acf0) · macOS 14+ · wersja testowa**
 
-Weryfikacja lokalna obejmuje 41 testów Swift, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
+Weryfikacja lokalna obejmuje 55 testów Swift, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
 
-Najważniejsze pytanie brzmi **co zajęło miejsce między dwoma pomiarami?** Pierwszy scenariusz to instalacja zależności i kompilacja projektu. Użytkownik powinien móc wskazać zmienione katalogi i powiedzieć, jakiej części zmiany nie udało się wyjaśnić.
+**Ile miejsca można odzyskać i na czym?** W Przeglądzie użytkownik uruchamia skan, odczytuje szacunek i rozwija największą kategorię. Widok **Zajętość dysku** odpowiada na drugie pytanie o to, co zmieniło się między pomiarami, np. po instalacji zależności i kompilacji projektu.
 
 ## Co działa i jak to sprawdzić
 
 | Obszar | Dostępne w aplikacji | Następna próba |
 |---|---|---|
+| [Skan miejsca do odzyskania](../Sources/MyCleanMacTool/Recovery.swift) | Przycisk „Skanuj Maca” w Przeglądzie i przewodniku dostępów. Wynik pokazuje rozpoznane pamięci podręczne i pliki kompilacji od największej kategorii. Rozwinięcie odsłania ścieżki i skutki usunięcia. [Testy](../tests/MyCleanMacToolTests/RecoveryTests.swift) obejmują nakładające się katalogi i wykluczenia. | Przy minimalnym rozmiarze okna sprawdzić, czy nowy użytkownik bez wskazówek znajduje skan i potrafi wskazać największe źródło. Na danych testowych porównać szacunek z faktyczną zmianą wolnego miejsca w APFS. |
 | [Dostępy #3](https://github.com/SzymonPaczos/MyCleanMacTool/issues/3) | Monitoring dostępnej części katalogu domowego rusza przy pierwszym uruchomieniu. Przewodnik pokazuje 14 zakresów i osobne opcje dla PhotoKit, pełnego dostępu oraz testu wolumenu. Utrata dostępu wstrzymuje automatyczne próby. | Na koncie testowym sprawdzić odmowę w oknie macOS, powrót z ustawień i cofnięcie zgody po aktualizacji. Testy automatyczne symulują te zdarzenia. |
-| [Historia dysku #4](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) | Przegląd pokazuje wolne miejsce, szacunek macOS dla ważnych zapisów i do trzech wahań do zbadania. Wykres zachowuje przerwy w pomiarach. Dostępna jest tabela próbek. | Zmierzyć obciążenie i przyrost bazy w spoczynku oraz podczas kompilacji. Sprawdzić ciągłość historii po uśpieniu. |
+| [Historia dysku #4](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) | Widok Zajętość dysku pokazuje wolne miejsce, szacunek macOS dla ważnych zapisów i do trzech wahań do zbadania. Wykres zachowuje przerwy w pomiarach. Dostępna jest tabela próbek. | Zmierzyć obciążenie i przyrost bazy w spoczynku oraz podczas kompilacji. Sprawdzić ciągłość historii po uśpieniu. |
 | [Diagnostyka projektów #5](https://github.com/SzymonPaczos/MyCleanMacTool/issues/5) | Skaner rozpoznaje m.in. obraz Docker Desktop, pamięć npm, zależności i katalogi robocze Git. [Bilans](pomiary.md) wymaga porównywalnych skanów. Statystyki silnika Docker są pokazywane oddzielnie. | Odtworzyć dwa przeciwstawne zdarzenia o niewielkim saldzie. Sprawdzić, czy brak próbki i odmowa dostępu pozostają widoczne w analizie. |
 | [Archiwum zewnętrzne #1](https://github.com/SzymonPaczos/MyCleanMacTool/issues/1) | Wybór plików, proponowane ścieżki według rozszerzeń, alokacja i eksport JSON. Zdjęcia oraz powiązane XMP i AAE są wybierane razem. | Na nośniku testowym sprawdzić konflikty nazw, pary Live Photos i odłączenie podczas odczytu. [Kryteria bezpieczeństwa](archiwum.md) obejmują zachowanie oryginałów. |
 
@@ -25,7 +26,7 @@ Najważniejsze pytanie brzmi **co zajęło miejsce między dwoma pomiarami?** Pi
 
 ## Sprawdzenie interfejsu
 
-Trzy widoki z prototypu Claude Design zaimplementowano w SwiftUI. [Test układu](../tests/MyCleanMacToolTests/LayoutTests.swift) sprawdza wymiary widoków w jasnym i ciemnym motywie przy dwóch szerokościach okna. Pozostaje przejść całą ścieżkę klawiaturą i z VoiceOver w działającej aplikacji.
+Po wdrożeniu trzech widoków z prototypu Claude Design rozdzielono skan i historię dysku. [Test układu](../tests/MyCleanMacToolTests/LayoutTests.swift) sprawdza wymiary czterech ekranów w jasnym i ciemnym motywie przy dwóch szerokościach okna. Pozostaje przejść całą ścieżkę klawiaturą i z VoiceOver w działającej aplikacji.
 
 ## Dalsze kierunki
 

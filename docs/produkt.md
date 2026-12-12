@@ -4,7 +4,7 @@
 
 ## Zakres bieżącej aplikacji
 
-MyCleanMacTool mierzy zajętość dysku i pokazuje, które katalogi zmieniły rozmiar. Przy pierwszym uruchomieniu otwiera **Dostępy**. Pomiary dysku i dostępnych folderów ruszają w tle. Dodatkowe zakresy można sprawdzić pojedynczo, pominąć albo włączyć później. Przejście do **Przeglądu** nie wymaga dodatkowych zgód. W **Archiwum zewnętrznym** można przygotować plan bez zmiany plików.
+MyCleanMacTool mierzy zajętość dysku i pokazuje, które katalogi zmieniły rozmiar. Przy pierwszym uruchomieniu otwiera **Dostępy**. Pomiary dysku i dostępnych folderów ruszają w tle. Dodatkowe zakresy można sprawdzić pojedynczo, pominąć albo włączyć później. Przycisk **Skanuj Maca** prowadzi do **Przeglądu** z szacunkiem miejsca do odzyskania. W **Zajętości dysku** można sprawdzić historię zmian. W **Archiwum zewnętrznym** można przygotować plan bez zmiany plików.
 
 ## Kierunek rozwoju
 

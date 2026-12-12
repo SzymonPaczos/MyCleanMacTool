@@ -1,8 +1,8 @@
 # MyCleanMacTool
 
-**Co zajęło miejsce na Macu od ostatniej kompilacji?** MyCleanMacTool zestawia historię zajętości dysku ze zmianami rozmiarów katalogów. Pozwala przejść od skoku na wykresie do konkretnego projektu, sprawdzić dane Dockera i zobaczyć, jaka część zmiany pozostaje niewyjaśniona.
+**Ile miejsca można odzyskać na Macu?** MyCleanMacTool pokazuje, ile zajmują pamięci podręczne i pliki kompilacji. Osobny wykres pomaga sprawdzić, co zmieniło się od ostatniej instalacji zależności lub kompilacji projektu.
 
-**0.4.0 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Pomiary zostają na Macu. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
+**0.5.0 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Pomiary zostają na Macu. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
 
 [Stan prac](docs/tematy.md) · [Wyniki CI](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) · [Scenariusze testowe](docs/plan.md) · [Zgłoszenia na GitHubie](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
@@ -17,11 +17,13 @@ open .build/MyCleanMacTool.app
 
 [Skrypt](scripts/build.sh) składa pakiet dla bieżącego Maca i weryfikuje lokalny podpis ad hoc. Pakiet nie ma notaryzacji Apple. Wariant `./scripts/build.sh debug` tworzy `MyCleanPreview.app` z osobnymi preferencjami i historią w katalogu tymczasowym.
 
-## Pierwsze porównanie
+## Pierwszy skan
 
-1. **Wybierz zakres.** Przy pierwszym uruchomieniu monitoring dostępnej części katalogu domowego rusza w tle. W **Dostępach** możesz pominąć chronione lokalizacje. W **Ustawieniach skanu** możesz też ograniczyć pomiary do jednego projektu.
-2. **Poczekaj na pierwszy skan.** Wykonaj typową czynność, np. zainstaluj zależności w projekcie testowym. W zakładce **Przegląd** uruchom kolejny pomiar folderów bez zmiany zakresu.
-3. **Sprawdź różnice.** W **Przeglądzie** wybierz wahanie A, B lub C, jeśli są dostępne. W **Diagnostyce zmian** porównaj odczyty. W **Projektach i narzędziach** rozwiń kategorię, np. `node_modules`, i przejdź do katalogu w Finderze.
+1. Kliknij **Skanuj Maca** w prawym górnym rogu **Przeglądu** lub w przewodniku **Dostępy**. Możesz pominąć chronione foldery. Skan korzysta z aktualnego zakresu.
+2. Rozwiń kategorię pod wynikiem. Zobaczysz największe foldery oraz informację, co trzeba będzie pobrać lub zbudować ponownie. Ikona folderu pokazuje lokalizację w Finderze.
+3. Wybierz **Szczegóły zajętości i wykres**, aby zobaczyć zmiany w czasie. Po zainstalowaniu zależności w projekcie testowym ponów skan bez zmiany zakresu i porównaj odczyty w **Zajętości dysku**.
+
+**Potencjalnie do odzyskania** to suma miejsca zajmowanego przez rozpoznane pliki w sprawdzonych folderach. Na wynik wpływają współdzielone bloki APFS i odtwarzanie pamięci podręcznej przez aplikacje. Rozmiary całych projektów, zależności `node_modules` oraz obrazu Docker Desktop sprawdzisz osobno w **Projektach i narzędziach**.
 
 Podczas pracy aplikacji pomiar wolumenu odbywa się co minutę, a skan folderów domyślnie co 15 minut. Zamknięcie okna pozostawia aplikację na pasku menu. Monitoring można wstrzymać lub zakończyć aplikację.
 
@@ -54,6 +56,7 @@ Jeden proces łączy okno SwiftUI i menu systemowe. Oba widoki korzystają z teg
 | [Monitor.swift](Sources/MyCleanMacTool/Monitor.swift) | Harmonogram na `MainActor`, skan w osobnym zadaniu, anulowanie i odrzucanie wyników po zmianie zakresu. |
 | [Access.swift](Sources/MyCleanMacTool/Access.swift) | Reguły wykluczeń, wyniki prób odczytu i obsługa PhotoKit. |
 | [Scan.swift](Sources/MyCleanMacTool/Scan.swift) | Przejście po drzewie przez `fts` w obrębie wolumenu, bez podążania za dowiązaniami symbolicznymi. Skaner sumuje przydzielone bloki i rozpoznaje dowiązania twarde w ramach jednego skanowanego katalogu. |
+| [Recovery.swift](Sources/MyCleanMacTool/Recovery.swift) | Wykrywanie pamięci podręcznych i wyników kompilacji w trakcie skanowania. Kontrola nakładających się zakresów i rozróżnienie niepełnego wyniku od braku pomiaru. |
 | [Development.swift](Sources/MyCleanMacTool/Development.swift) | Grupowanie danych projektów podczas tego samego przejścia. Rozpoznawanie worktree wykorzystuje krótki plik wskaźnikowy `.git` do 4 KiB. |
 | [ArchiveSelection.swift](Sources/MyCleanMacTool/ArchiveSelection.swift) | Wspólny wybór zdjęcia i jego plików XMP lub AAE. Dowiązania twarde trafiają do ręcznej oceny i nie zwiększają sumy zaznaczonych bajtów. |
 | [Storage.swift](Sources/MyCleanMacTool/Storage.swift) | Próbki pojemności, kontrola porównywalności, bilans i historia w SQLite. |

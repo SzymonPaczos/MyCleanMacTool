@@ -8,6 +8,7 @@ Polecenie `swift test` uruchamia testy pakietu. Pojedynczy zestaw można wybrać
 
 | Obszar | Testy | Co można sprawdzić |
 |---|---|---|
+| Skan miejsca do odzyskania | [RecoveryTests](../tests/MyCleanMacToolTests/RecoveryTests.swift), [RecoveryScanTests](../tests/MyCleanMacToolTests/RecoveryScanTests.swift) | Rozpoznawanie źródeł, ochrona plików, zagnieżdżenia, brak uprawnień, stare odczyty, anulowanie i dołączenie do skanu w tle. |
 | [Dostępy #3](https://github.com/SzymonPaczos/MyCleanMacTool/issues/3) | [Zakres](../tests/MyCleanMacToolTests/AccessTests.swift), [przewodnik](../tests/MyCleanMacToolTests/AccessGuideTests.swift), [zmiany dostępu](../tests/MyCleanMacToolTests/AccessLifecycleTests.swift) | Wykluczenia w drzewie testowym, trwałość wyboru, utrata dostępu i jednokrotne ponowienie próby po powrocie z ustawień. |
 | [Historia #4](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) i [bilans #5](https://github.com/SzymonPaczos/MyCleanMacTool/issues/5) | [StorageTests](../tests/MyCleanMacToolTests/StorageTests.swift), [DiskChangesTests](../tests/MyCleanMacToolTests/DiskChangesTests.swift) | Pojemność wolumenu, ponowne otwarcie SQLite, usuwanie starych próbek, dowiązania, przerwy w pomiarach i porównywalność zakresów. |
 | Narzędzia programistyczne | [DevTests](../tests/MyCleanMacToolTests/DevTests.swift) | Rozpoznawanie worktree i zagnieżdżonych zależności, zgodność starszych raportów, interpretacja danych Dockera i nazw migawek. |
@@ -24,6 +25,7 @@ Użyj osobnego konta testowego, przykładowych danych i pakietu zbudowanego prze
 3. **Zmiana zakresu.** Cofnij zgodę na obserwowany folder. Sprawdź, czy brak odczytu nie pojawia się jako zwolnione miejsce. Po zainstalowaniu kompilacji z innym podpisem sprawdź, czy poprzednio włączone zakresy czekają na potwierdzenie.
 4. **Przyrost w projekcie.** Wybierz dostępny folder testowy. Po pierwszym skanie dodaj plik do zagnieżdżonego `node_modules` i ponów skan. Sprawdź pojedyncze ujęcie zmiany w kategorii oraz niezależny wynik całego wolumenu.
 5. **Archiwum zewnętrzne.** Na nośniku testowym umieść zdjęcie z plikiem XMP, osobny XMP i repozytorium Git. Odznacz plik towarzyszący zdjęciu. Sprawdź, czy zdjęcie również zostało odznaczone. Wyeksportuj plan poza źródłem i potwierdź zachowanie obu wpisów oraz przyczyn pominięcia. Porównaj zawartość nośnika przed próbą i po niej.
+6. **Widoczność skanu.** Przy minimalnej szerokości okna znajdź przycisk „Skanuj Maca” bez przewijania. Sprawdź wynik dla tymczasowej pamięci npm, rozwiń wiersz i porównaj ścieżkę z Finderem. Po anulowaniu następnej próby sprawdź oznaczenie poprzedniego wyniku.
 
 ## Projekt rozpoznawania zdarzeń
 

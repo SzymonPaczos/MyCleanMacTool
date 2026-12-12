@@ -2,7 +2,16 @@
 
 [Produkt](produkt.md) · [Testy](plan.md) · [Archiwum](archiwum.md)
 
-## Jak działa Przegląd
+## Szacowanie miejsca do odzyskania
+
+Przycisk **Skanuj Maca** uruchamia odczyt wybranych folderów lub dołącza do trwającego pomiaru. [Klasyfikator](../Sources/MyCleanMacTool/Recovery.swift) korzysta z tego samego przejścia po drzewie. Wynik oblicza na podstawie przydzielonych bloków plików. Nie otwiera dodatkowych katalogów ani nie sprawdza ponownie odrzuconych uprawnień.
+
+- **Pakiety i aplikacje.** Rozpoznawane są m.in. magazyn `~/.npm/_cacache`, pamięci pip, Yarn, Gradle i wybrane pamięci aplikacji. Chronione lokalizacje wymagają włączenia odpowiedniego zakresu.
+- **Kompilacje.** Skan rozpoznaje wybrane produkty SwiftPM i Xcode oraz pamięć Next.js. Przy ścieżkach do `.build` i `DerivedData` pokazuje rozmiar rozpoznanej części katalogu. Projekty Swift i Next.js muszą mieć widoczny odpowiedni plik manifestu.
+- **Ograniczenia.** Pomijamy m.in. dowiązania twarde i symboliczne, repozytoria Git jako całość, obrazy maszyn Docker i katalogi `node_modules`. Rozmiary narzędzi mogą się pokrywać, dlatego nie dodajemy do wyniku sum z widoku projektów ani systemowego szacunku dla ważnych zapisów.
+- **Braki.** Wynik częściowy obejmuje tylko odczytane pozycje. Po anulowaniu skanu można nadal zobaczyć poprzedni wynik z datą. Zmiana zakresu wymaga nowego skanu. Próbki starszych wersji bez informacji o potencjalnym odzysku nie są interpretowane jako zero bajtów.
+
+## Zajętość dysku i historia
 
 Zmiana zajętości to liczba zajętych bajtów na końcu przedziału pomniejszona o stan początkowy. Dodatni znak oznacza przyrost. Przykładowo wzrost z 78% do 79% na dysku 1 TB to 1 punkt procentowy, czyli 10 GB. Jeżeli obserwowane katalogi urosły o 6 GB, pozostałe 4 GB wymagają wyjaśnienia.
 
