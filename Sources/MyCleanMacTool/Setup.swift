@@ -14,8 +14,8 @@ struct Setup: View {
         HStack(spacing: 12) {
           Image(systemName: step ? "folder.badge.gearshape" : "internaldrive").font(
             .system(size: 25)
-          ).foregroundStyle(Color.gold)
-          Text(step ? "02    /    Zakres pomiarów" : "01    /    Pierwsze uruchomienie")
+          ).foregroundStyle(Color.actionTint)
+          Text(step ? "02    /    Zakres pomiarów" : "01    /    Wybór źródeł")
             .captionStyle()
         }
         if !step {
@@ -78,7 +78,7 @@ struct Setup: View {
     } label: {
       HStack(spacing: 16) {
         Image(systemName: icon).font(.system(size: 20)).frame(width: 32).foregroundStyle(
-          active ? Color.gold : Color.sub)
+          active ? Color.actionTint : Color.sub)
         VStack(alignment: .leading, spacing: 5) {
           Text(title).font(face(15, .semibold))
           Text(info).font(face(12)).foregroundStyle(Color.sub)
@@ -88,11 +88,12 @@ struct Setup: View {
           Text("W planie").small()
         } else {
           Image(systemName: active ? "checkmark.square.fill" : "square").font(.system(size: 19))
-            .foregroundStyle(active ? Color.gold : Color.sub)
+            .foregroundStyle(active ? Color.actionTint : Color.sub)
         }
       }.padding(.horizontal, 20).frame(height: 76).box(active ? .elevated : .panel)
         .overlay(
-          RoundedRectangle(cornerRadius: 10).stroke(active ? Color.gold.opacity(0.65) : Color.clear)
+          RoundedRectangle(cornerRadius: 10).stroke(
+            active ? Color.actionTint.opacity(0.65) : Color.clear)
         )
     }.buttonStyle(.plain).disabled(binding == nil)
   }
@@ -138,7 +139,7 @@ struct Roots: View {
       m.message = "Ten zakres pokrywa się z wybranym folderem. Wybierz tylko jeden poziom."
     } else if (try? Scanner.volume(path)) != (try? Scanner.volume(Monitor.home)) {
       m.message =
-        "Do obserwacji wybierz folder z dysku domowego. Inne dyski sprawdzisz w zakładce Zewnętrzne archiwum."
+        "Do obserwacji wybierz folder z dysku domowego. Inne dyski sprawdzisz w zakładce Archiwum zewnętrzne."
     } else {
       selected.append(path)
     }

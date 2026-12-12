@@ -23,7 +23,7 @@ struct FolderLine: View {
           Spacer(minLength: 4)
           VStack(alignment: .trailing, spacing: 3) {
             if let change {
-              Text(delta(change)).foregroundStyle(change >= 0 ? Color.gold : Color.sky)
+              Text(delta(change)).foregroundStyle(change >= 0 ? Color.actionTint : Color.sky)
             }
             Text(
               status?.rawValue
@@ -87,7 +87,7 @@ struct TimelineViewScreen: View {
               Text(s.important.map { bytes($0) } ?? "—").frame(width: 110, alignment: .trailing)
               Text(s.swap.map { bytes($0) } ?? "—").frame(width: 110, alignment: .trailing)
               Text(gap ? "Przerwa" : i == 0 ? "—" : delta(s.used - series[i - 1].used))
-                .foregroundStyle(Color.gold).frame(width: 110, alignment: .trailing)
+                .foregroundStyle(Color.actionTint).frame(width: 110, alignment: .trailing)
             }.font(.system(size: 12, design: .monospaced))
           }
         }
@@ -203,7 +203,7 @@ struct Diagnostics: View {
         if let a = s.important {
           equation(
             "Dostępne dla ważnych zapisów • \(decimal(100*(1-Double(a)/Double(s.total)),2))% zajęte",
-            bytes(a), .gold)
+            bytes(a), .actionTint)
           equation("Różnica oszacowań", bytes(a - s.free))
         }
         Text(
@@ -240,7 +240,7 @@ struct Diagnostics: View {
                 return (e.name, e.bytes - o.bytes)
               }.sorted { abs($0.1) > abs($1.1) }
               ForEach(Array(changes.prefix(5)), id: \.0) { c in
-                equation("    " + c.0, delta(c.1), .gold)
+                equation("    " + c.0, delta(c.1), .actionTint)
               }
             }
           }
@@ -287,64 +287,11 @@ struct ScanHistory: View {
             }.padding(12).box(.canvas)
           } label: {
             equation(
-              stamp(a.sample) + " → " + stamp(b.sample), delta(b.sample.used - a.sample.used), .gold
+              stamp(a.sample) + " → " + stamp(b.sample), delta(b.sample.used - a.sample.used),
+              .actionTint
             )
           }
         }
-      }
-    }
-  }
-}
-
-struct ArchiveScreen: View {
-  @EnvironmentObject var m: Monitor
-  @State var query = ""
-  @State var limit = 100
-  var body: some View {
-    Heading(
-      "Zewnętrzne archiwum",
-      "Plan według rozszerzeń. Oryginalne ścieżki pozostają wewnątrz proponowanych kategorii.")
-    HStack {
-      Button("Zaproponuj porządek…") {
-        if let path = m.choose() {
-          query = ""
-          limit = 100
-          m.scan(.archive, roots: [path])
-        }
-      }.buttonStyle(Action(prominent: true)).disabled(m.running != nil)
-      if m.archive != nil { Button("Eksportuj plan JSON…") { m.exportPlan() } }
-    }
-    if let a = m.archive {
-      Panel("Podgląd planu", "externaldrive") {
-        Text(short(a.root)).small()
-        equation("Propozycje", String(a.proposed), .gold)
-        equation("Pozostaw lub sprawdź", String(a.rows.count - a.proposed))
-        omissions(a.skipped, a.errors)
-        TextField("Szukaj w ścieżkach i kategoriach", text: $query).textFieldStyle(.roundedBorder)
-        let rows = a.rows.filter {
-          query.isEmpty || $0.source.localizedCaseInsensitiveContains(query)
-            || $0.reason.localizedCaseInsensitiveContains(query)
-        }
-        LazyVStack(alignment: .leading, spacing: 10) {
-          ForEach(Array(rows.prefix(limit).enumerated()), id: \.offset) { _, r in
-            VStack(alignment: .leading, spacing: 3) {
-              Text(r.source).textSelection(.enabled)
-              Text(r.target.map { "→ " + $0 } ?? r.reason).font(face(11)).foregroundStyle(
-                r.target == nil ? Color.sub : Color.sky)
-            }
-            Divider()
-          }
-        }
-        if limit < rows.count { Button("Pokaż kolejne 100") { limit += 100 } }
-      }
-    } else {
-      Panel("Zanim zaczniesz", "info.circle") {
-        Text(
-          "Wskaż folder na zamontowanym dysku. Sprawdzimy nazwy i metadane do 100 000 pozycji bez otwierania treści dokumentów. Możesz przerwać skan na pasku stanu."
-        )
-        Text(
-          "To wstępna propozycja. Nie wszystkie zależności między plikami można wykryć po nazwie. Żadna operacja przenoszenia ani usuwania nie zostanie wykonana."
-        ).foregroundStyle(Color.sub)
       }
     }
   }

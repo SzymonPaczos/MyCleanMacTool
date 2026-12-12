@@ -54,7 +54,7 @@ struct DevScreen: View {
               Text(group.name).font(face(13, .semibold))
               Text("× \(group.count)").small()
               Spacer()
-              if let old { Text(delta(group.bytes - old.bytes)).foregroundStyle(Color.gold) }
+              if let old { Text(delta(group.bytes - old.bytes)).foregroundStyle(Color.actionTint) }
               Text(bytes(group.bytes)).font(face(13, .semibold)).frame(
                 width: 105, alignment: .trailing)
             }.padding(.vertical, 4)

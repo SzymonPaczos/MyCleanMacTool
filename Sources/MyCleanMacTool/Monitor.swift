@@ -46,12 +46,13 @@ final class Monitor: ObservableObject {
   @Published var progress = ""
   @Published var message: String?
   @Published var explorer: Report?
-  @Published var archive: Archive?
+  @Published var archive: ArchiveSelection?
+  @Published private(set) var exporting = false
   @Published var storageError: String?
   @Published var interval = 15
   @Published var lastError: String?
   private var db: History?
-  private var worker: Task<([Report], Archive?), Error>?
+  private var worker: Task<([Report], ArchiveSelection?), Error>?
   private var timer: Timer?
   private var due = Date.distantPast
   private var nextPrune = Date().addingTimeInterval(86400)
@@ -60,6 +61,14 @@ final class Monitor: ObservableObject {
   private var failures: WatchFailures
   static let isQA = Bundle.main.bundleIdentifier == "pl.szymonpaczos.MyCleanPreview"
   static let home = FileManager.default.homeDirectoryForCurrentUser.path
+
+  // Isolated state for layout tests. Never schedule a scan or open the user's database.
+  init(previewPreferences: UserDefaults, home: String) {
+    prefs = previewPreferences
+    failures = WatchFailures(prefs: prefs)
+    access = AccessCenter(prefs: prefs, home: home)
+    configured = true
+  }
 
   init() {
     prefs = Self.isQA ? UserDefaults(suiteName: "local.myclean.preview")! : .standard
@@ -189,11 +198,11 @@ final class Monitor: ObservableObject {
     running = job
     progress = "Rozpoczynam odczyt…"
     if job == .browse { explorer = nil }
-    if job == .archive { archive = nil }
     let scope = job == .watch ? access.scope : nil
     let started = Date()
     let previousFailures = failures
-    let task = Task.detached(priority: .utility) { [weak self] () throws -> ([Report], Archive?) in
+    let task = Task.detached(priority: .utility) {
+      [weak self] () throws -> ([Report], ArchiveSelection?) in
       var reports = [Report]()
       var plan: Archive?
       for path in roots {
@@ -221,7 +230,7 @@ final class Monitor: ObservableObject {
               reason: error.localizedDescription, observe: false))
         }
       }
-      return (reports, plan)
+      return (reports, plan.map(ArchiveSelection.init(plan:)))
     }
     worker = task
     Task {
@@ -279,21 +288,21 @@ final class Monitor: ObservableObject {
     return picker.url?.resolvingSymlinksInPath().standardizedFileURL.path
   }
   func exportPlan() {
-    guard let archive else { return }
+    guard !exporting, let selection = archive, let homeVolume = live?.disk else { return }
     let panel = NSSavePanel()
     panel.allowedContentTypes = [.json]
     panel.nameFieldStringValue = "Plan archiwum.json"
-    panel.message = "Plan zawiera nazwy plików. Zapisz go na Macu poza skanowanym folderem."
+    panel.message =
+      "Plan zawiera ścieżki wszystkich pozycji, również pominiętych. Zapisz go na Macu poza skanowanym folderem."
     guard panel.runModal() == .OK, let url = panel.url else { return }
-    do {
-      guard !Scanner.overlaps(archive.root, url.resolvingSymlinksInPath().path),
-        try Scanner.volume(url.deletingLastPathComponent().path) == live?.disk
-      else {
-        throw Problem("Zapisz raport poza źródłem, na dysku domowym.")
-      }
-      let encoder = JSONEncoder()
-      encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-      try encoder.encode(archive).write(to: url, options: .withoutOverwriting)
-    } catch { message = error.localizedDescription }
+    exporting = true
+    Task {
+      defer { exporting = false }
+      do {
+        try await Task.detached(priority: .userInitiated) {
+          try selection.save(to: url, homeVolume: homeVolume)
+        }.value
+      } catch { message = error.localizedDescription }
+    }
   }
 }

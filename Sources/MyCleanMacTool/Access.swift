@@ -201,6 +201,10 @@ final class AccessCenter: ObservableObject {
     }
     refresh()
   }
+  var awaitingConfirmation: [Area] {
+    Area.allCases.filter { states[$0] == .unknown && checked[$0.rawValue] != nil }
+  }
+
   var scope: AccessScope {
     AccessScope(
       home: home, enabled: Set(Area.allCases.filter { states[$0] == .enabled }),

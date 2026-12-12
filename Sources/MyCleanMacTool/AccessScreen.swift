@@ -27,25 +27,90 @@ enum AccessRetry {
   }
 }
 
-private enum AccessStep: Hashable {
-  case folder(Area)
-  case photos
-  case external
-
-  static let folders: [Area] = [.downloads, .desktop, .documents, .pictures, .movies, .music]
-  static let tools: [Area] = [
-    .docker, .developer, .caches, .logs, .cloud, .icloud, .trash, .library,
+// Optional checks don't change progress through the monitored folders.
+enum AccessGuide {
+  static let groups: [(title: String, folders: [Area])] = [
+    ("Twoje foldery", [.downloads, .desktop, .documents, .pictures, .movies, .music]),
+    ("Narzędzia deweloperskie", [.docker, .developer]),
+    ("Dane systemu i aplikacji", [.caches, .logs, .library]),
+    ("Chmura i kosz", [.cloud, .icloud, .trash]),
   ]
-  static let steps =
-    folders.map(AccessStep.folder) + [.photos] + tools.map(AccessStep.folder) + [.external]
+  static let order = groups.flatMap(\.folders)
+  static func step(_ area: Area) -> Int { (order.firstIndex(of: area) ?? 0) + 1 }
+  static func neighbor(_ area: Area, offset: Int) -> Area? {
+    let i = step(area) - 1 + offset
+    return order.indices.contains(i) ? order[i] : nil
+  }
+  static func resolved(_ states: [Area: ReadStatus]) -> Int {
+    order.filter { area in
+      switch states[area] ?? .unknown {
+      case .unknown, .reading: false
+      case .enabled, .denied, .unavailable, .skipped, .missing: true
+      }
+    }.count
+  }
 
-  var title: String {
+  static func previousChoice(_ index: Int) -> Area {
+    // Older builds included PhotoKit between Music and Docker, and disks at the end.
+    let old = [
+      Area.downloads, .desktop, .documents, .pictures, .movies, .music, .pictures,
+      .docker, .developer, .caches, .logs, .cloud, .icloud, .trash, .library,
+    ]
+    return old.indices.contains(index) ? old[index] : .downloads
+  }
+}
+
+private enum OptionalCheck: String, CaseIterable {
+  case photos = "Biblioteka Zdjęć"
+  case full = "Pełny dostęp do dysku"
+  case external = "Test wolumenu"
+  var icon: String {
     switch self {
-    case .folder(let area): area.title
-    case .photos: "Biblioteka Zdjęć"
-    case .external: "Dyski zewnętrzne i sieciowe"
+    case .photos: "photo.on.rectangle"
+    case .full: "lock.shield"
+    case .external: "externaldrive"
     }
   }
+}
+
+extension ReadStatus {
+  fileprivate var symbol: String {
+    switch self {
+    case .unknown: "questionmark.circle"
+    case .reading: "clock"
+    case .enabled: "checkmark.circle.fill"
+    case .denied: "lock.fill"
+    case .missing: "folder.badge.questionmark"
+    case .unavailable: "exclamationmark.triangle"
+    case .skipped: "minus.circle"
+    }
+  }
+  fileprivate var label: String {
+    switch self {
+    case .unknown: "Brak testu"
+    case .enabled: "Udany odczyt"
+    case .denied: "Odmowa"
+    case .skipped: "Pominięty"
+    default: rawValue
+    }
+  }
+
+  fileprivate var colors: (fg: Int, bg: Int, bar: Int) {
+    switch self {
+    case .enabled: (0x1E6B34, 0xE3F3E7, 0x2F8A4A)
+    case .denied, .unavailable: (0xA12A12, 0xFBE7E2, 0xC4462B)
+    case .missing: (0x5B3FA0, 0xEEE9F8, 0x8A72C4)
+    case .skipped: (0x7A4F00, 0xFDF1D6, 0xD9A23A)
+    case .unknown: (0x55555B, 0xEDEDF0, 0xB4B4BB)
+    case .reading: (0x0A55B3, 0xE8F0FC, 0x0A60C8)
+    }
+  }
+}
+
+private struct AccessEvent: Identifiable {
+  let id = UUID()
+  let date: Date
+  let text: String
 }
 
 struct AccessScreen: View {
@@ -53,16 +118,19 @@ struct AccessScreen: View {
   @ObservedObject var access: AccessCenter
   @Binding var page: Page
   @Environment(\.scenePhase) private var phase
-  @AppStorage("accessGuideIndex") private var index = 0
+  @Environment(\.colorScheme) private var scheme
+  @AppStorage("accessGuideArea") private var selection = ""
   @AppStorage("accessGuidePaused") private var paused = false
+  @State private var extra: OptionalCheck?
   @State private var counting = false
   @State private var readingExternal = false
   @State private var retry = AccessRetry.idle
-
+  @State private var events: [AccessEvent] = []
   private var busy: Bool { counting || readingExternal || access.checking != nil }
-  private var position: Int { min(max(index, 0), AccessStep.steps.count - 1) }
-  private var current: AccessStep { AccessStep.steps[position] }
-  private var last: Bool { position == AccessStep.steps.count - 1 }
+  private var selected: Area { Area(rawValue: selection) ?? .downloads }
+  private var total: Int { AccessGuide.order.count }
+  private var resolved: Int { AccessGuide.resolved(access.states) }
+  private var step: Int { AccessGuide.step(selected) }
 
   private func openSettings(_ pane: String, retrying area: Area? = nil) {
     retry = area.map { .waiting($0) } ?? .idle
@@ -74,31 +142,43 @@ struct AccessScreen: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
-      Heading(
-        "Dostępy na tym Macu",
-        "Każdy dostęp jest opcjonalny. Pomiar zajętości całego dysku działa niezależnie od wyboru folderów."
-      )
+    VStack(alignment: .leading, spacing: 16) {
+      HStack(spacing: 16) {
+        Heading("Dostępy", "Sam wybierasz, które foldery uwzględnić. Każdy krok możesz pominąć.")
+        Button("Przejdź do przeglądu") { page = .overview }.buttonStyle(Action(prominent: true))
+          .fixedSize()
+      }
       summary
-      if paused {
-        fullList
-      } else {
-        guide
+      HStack(alignment: .top, spacing: 16) {
+        directory.containerRelativeFrame(.horizontal) { width, _ in
+          // Allow for the enclosing page's padding and column gap.
+          min(425, max(300, (width - 72) * 0.4))
+        }
+        VStack(alignment: .leading, spacing: 14) {
+          guideControls
+          if let extra {
+            optionalDetails(extra)
+          } else {
+            guide
+          }
+          recent
+        }.frame(minWidth: 340, maxWidth: .infinity)
       }
       HStack {
         Button("Ustawienia skanu") { page = .settings }
         Button("Zmierz w tym zakresie") { m.scan(.watch, roots: m.paths) }
           .disabled(m.running != nil || m.paths.isEmpty || busy)
-        Spacer()
-        Text(
-          m.recording ? "Dysk co minutę • foldery co \(m.interval) min" : "Monitoring wstrzymany"
-        ).small()
       }
     }
-    .onAppear { access.refresh() }
+    .onAppear {
+      if selection.isEmpty {
+        selection =
+          AccessGuide.previousChoice(access.prefs.integer(forKey: "accessGuideIndex")).rawValue
+      }
+      access.refresh()
+    }
     .onDisappear { retry = .idle }
     .onChange(of: page) { _, value in if value != .access { retry = .idle } }
-    .onChange(of: index) { _, _ in retry = .idle }
     .onChange(of: paused) { _, _ in retry = .idle }
     .onReceive(
       NSWorkspace.shared.notificationCenter.publisher(
@@ -114,173 +194,400 @@ struct AccessScreen: View {
       guard value == .active else { return }
       access.refresh()
       // Consume before probing. A system prompt may deactivate and reactivate the scene.
-      if let area = retry.consume(visible: page == .access), paused || current == .folder(area) {
+      if let area = retry.consume(visible: page == .access), extra == nil, selected == area {
         check(area)
       }
     }
   }
 
   private var summary: some View {
-    let states = Area.allCases.map { access.states[$0] ?? .unknown }
-    let enabled = states.filter { $0 == .enabled }.count
-    let failures = states.filter { $0 == .denied || $0 == .missing || $0 == .unavailable }.count
-    let skipped = states.filter { $0 == .skipped }.count
-    let tested = enabled + failures
-    return Panel("Zakres monitoringu", "internaldrive") {
+    let home = m.paths == [Monitor.home]
+    let scanning = m.recording && !m.paths.isEmpty
+    let disk = access.diskOK && m.lastError == nil ? m.live : nil
+    let from = m.snapshots.first.map { shortDate($0.sample.date) }
+    return VStack(alignment: .leading, spacing: 14) {
       HStack {
-        Label(
-          access.diskOK ? "Pojemność dysku dostępna" : "Odczyt dysku niedostępny",
-          systemImage: access.diskOK ? "checkmark.circle.fill" : "exclamationmark.triangle"
-        ).foregroundStyle(access.diskOK ? Color.good : Color.amber)
+        Text("Działa od razu, bez dodatkowych zgód").font(face(15, .bold))
         Spacer()
-        Button("Przejdź do przeglądu") { page = .overview }.buttonStyle(Action(prominent: true))
+        if let disk { Text("Stan na \(stamp(disk))").small() }
       }
-      HStack(spacing: 18) {
-        statistic("Sprawdzone", "\(tested) z \(states.count)", .ink)
-        statistic("Włączone", "\(enabled)", .good)
-        statistic("Brak odczytu", "\(failures)", failures > 0 ? .amber : .sub)
-        statistic("Pominięte", "\(skipped)", .sub)
-        statistic("Do sprawdzenia", "\(states.count - tested - skipped)", .sky)
+      LazyVGrid(
+        columns: [GridItem(.adaptive(minimum: 245), spacing: 12)], alignment: .leading, spacing: 12
+      ) {
+        tile(
+          "gauge.with.dots.needle.67percent",
+          m.recording ? "Pomiar dysku · co 1 min" : "Monitoring wstrzymany",
+          disk.map { "Zajęte \(decimal($0.percent))% · wolne teraz \(bytes($0.free))." }
+            ?? "Odczyt pojemności dysku niedostępny.",
+          m.history.first.map { "Historia dysku od \(shortDate($0.date))." }
+            ?? "Brak pomiarów w historii.")
+        tile(
+          "folder",
+          (home ? "Skan folderów domowych" : "Skan wybranych folderów")
+            + (scanning ? " · co \(m.interval) min" : " · wstrzymany"),
+          (home ? "Dostępne foldery i ukryte projekty. " : "")
+            + (m.snapshots.last.map { "Ostatni skan • \(shortDate($0.sample.date))." }
+              ?? "Brak skanu w tym zakresie."),
+          "Włączone zakresy • \(access.scope.enabled.count) z \(total).")
+        tile(
+          "arrow.left.arrow.right", "Porównanie folderów",
+          from.map { "Początek pomiarów • \($0)." } ?? "Pierwszy skan wyznaczy punkt odniesienia.",
+          "Zmiana zakresu zaczyna nowe porównanie. Historia dysku zostaje.")
       }
-      Text(
-        "Liczby dotyczą folderów. Pokazujemy ostatni wynik testu, bo zgoda w macOS mogła się zmienić. Zdjęcia i dyski zewnętrzne sprawdzisz osobno."
-      ).small()
-      if m.paths != [Monitor.home] {
-        Text(
-          "Obserwujesz wybrane katalogi. Zgoda na odczyt nie rozszerza listy folderów z ustawień skanu."
-        ).small()
-      }
-    }
+    }.padding(.horizontal, 20).padding(.vertical, 16).box(radius: 12)
   }
 
-  private func statistic(_ label: String, _ value: String, _ tint: Color) -> some View {
-    VStack(alignment: .leading, spacing: 3) {
-      Text(label).small()
-      Text(value).font(face(16, .semibold)).foregroundStyle(tint)
-    }.frame(maxWidth: .infinity, alignment: .leading)
+  private func tile(_ icon: String, _ title: String, _ detail: String, _ note: String) -> some View
+  {
+    HStack(alignment: .top, spacing: 10) {
+      Image(systemName: icon).font(.system(size: 18)).foregroundStyle(Color.actionTint)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(title).font(face(13, .semibold))
+        Text(detail).font(face(12)).foregroundStyle(Color.sub)
+        Text(note).small()
+      }.fixedSize(horizontal: false, vertical: true)
+    }.padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .background(Color.canvas, in: RoundedRectangle(cornerRadius: 10))
+  }
+
+  private func badge(_ state: ReadStatus, size: CGFloat = 11) -> some View {
+    Label(state.label, systemImage: state.symbol).font(face(size, .semibold))
+      .foregroundStyle(Color(scheme == .dark ? state.colors.bg : state.colors.fg))
+      .padding(.horizontal, 8).padding(.vertical, 3)
+      .background(
+        scheme == .dark
+          ? Color(state.colors.bar).opacity(0.32) : Color(state.colors.bg),
+        in: Capsule())
+  }
+
+  private var directory: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      VStack(alignment: .leading, spacing: 10) {
+        HStack {
+          Text("Zakresy (\(total))").font(face(15, .bold))
+          Spacer()
+          Text("Rozstrzygnięte • \(resolved) z \(total)").font(face(12)).foregroundStyle(Color.sub)
+        }
+        HStack(spacing: 3) {
+          ForEach(AccessGuide.order) { area in
+            RoundedRectangle(cornerRadius: 3).fill(Color(status(area).colors.bar)).frame(
+              height: 8)
+          }
+        }.accessibilityHidden(true)
+        LazyVGrid(
+          columns: [GridItem(.adaptive(minimum: 114), spacing: 4)], alignment: .leading, spacing: 5
+        ) {
+          ForEach([ReadStatus.enabled, .denied, .unknown, .missing, .skipped], id: \.rawValue) {
+            state in
+            badge(state).frame(maxWidth: .infinity, alignment: .leading)
+          }
+        }
+        Text("Wybierz zakres. Wynik ostatniej próby może różnić się od bieżącej zgody w macOS.")
+          .small()
+      }.padding(14).box(radius: 12)
+      ScrollViewReader { reader in
+        ScrollView {
+          VStack(alignment: .leading, spacing: 2) {
+            ForEach(AccessGuide.groups, id: \.title) { group in
+              Text(group.title).captionStyle().padding(.top, 10).padding(.bottom, 5)
+              VStack(spacing: 0) {
+                ForEach(group.folders) { area in
+                  folderRow(area).id(area.rawValue)
+                  if area != group.folders.last { Divider() }
+                }
+              }.box(radius: 12)
+            }
+          }
+        }
+        .frame(height: 365)
+        .onAppear { reader.scrollTo(selected.rawValue, anchor: .center) }
+        .onChange(of: selection) { _, key in reader.scrollTo(key, anchor: .center) }
+      }
+      Divider()
+      Text("Opcjonalne").captionStyle()
+      ForEach(OptionalCheck.allCases, id: \.self) { item in
+        Button {
+          retry = .idle
+          extra = item
+        } label: {
+          HStack(spacing: 8) {
+            Image(systemName: item.icon).frame(width: 17).foregroundStyle(Color.sky)
+            Text(item.rawValue).font(face(12, .medium))
+            Spacer()
+            if item == .photos { Text(photoStatus).small() }
+            Image(systemName: "chevron.right").font(face(10)).foregroundStyle(Color.sub)
+          }.padding(7).background(
+            extra == item ? Color.elevated : Color.clear, in: RoundedRectangle(cornerRadius: 6)
+          ).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+      }
+    }.disabled(busy)
+  }
+
+  private func folderRow(_ area: Area) -> some View {
+    let state = status(area)
+    let active = extra == nil && area == selected
+    let path = short(area.path(in: access.home))
+    return Button {
+      select(area)
+    } label: {
+      HStack(spacing: 7) {
+        Image(systemName: area.icon).font(.system(size: 14)).frame(width: 18).foregroundStyle(
+          active ? Color.actionTint : Color.sky)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(area.title).font(face(14, .semibold)).lineLimit(1).minimumScaleFactor(0.9)
+          Text(path).font(.system(size: 11, design: .monospaced)).foregroundStyle(Color.sub)
+            .lineLimit(1).truncationMode(.middle)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .trailing, spacing: 4) {
+          badge(state)
+          Text(access.checked[area.rawValue].map(shortDate) ?? "—").small()
+        }.fixedSize()
+      }.padding(.horizontal, 10).frame(minHeight: 54)
+        .background(
+          active ? Color.selectedRow : Color.clear, in: RoundedRectangle(cornerRadius: 7)
+        )
+        .overlay(
+          RoundedRectangle(cornerRadius: 7).stroke(
+            active ? Color.actionTint.opacity(0.48) : Color.clear)
+        )
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).help(path).accessibilityAddTraits(active ? .isSelected : [])
+  }
+
+  private func select(_ area: Area) {
+    retry = .idle
+    extra = nil
+    selection = area.rawValue
+  }
+
+  private func move(_ offset: Int) {
+    if let area = AccessGuide.neighbor(selected, offset: offset) { select(area) }
+  }
+
+  private func status(_ area: Area) -> ReadStatus {
+    access.checking == area ? .reading : access.states[area] ?? .unknown
+  }
+
+  private func shortDate(_ date: Date) -> String {
+    date.formatted(
+      .dateTime.day().month(.twoDigits).hour().minute().locale(Locale(identifier: "pl_PL")))
+  }
+
+  private var guideControls: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      if extra != nil {
+        Text("Decyzja opcjonalna • poza \(total) krokami").captionStyle()
+        Button("Wróć do przewodnika • krok \(step)") { select(selected) }
+      } else if paused {
+        Text("Przewodnik wstrzymany").captionStyle()
+        Text("Możesz wybierać zakresy z listy w dowolnej kolejności.").small()
+        Button("Wznów od kroku \(step)") { paused = false }.buttonStyle(Action(prominent: true))
+      } else {
+        Text("Przewodnik · krok \(step) z \(total)").captionStyle()
+        HStack(spacing: 8) {
+          Button("← Wstecz") { move(-1) }.keyboardShortcut("[", modifiers: .command).disabled(
+            step == 1)
+          Button(step == total ? "Zakończ" : "Dalej →") {
+            if step == total { page = .overview } else { move(1) }
+          }.keyboardShortcut("]", modifiers: .command)
+          Spacer(minLength: 0)
+          Button("Wstrzymaj") { paused = true }.help("Wstrzymaj przewodnik")
+        }
+      }
+    }.padding(.horizontal, 16).padding(.vertical, 14).frame(
+      maxWidth: .infinity, alignment: .leading
+    ).box(radius: 12).disabled(busy)
   }
 
   private var guide: some View {
-    Panel("Przewodnik • krok \(position + 1) z \(AccessStep.steps.count)", "hand.raised") {
-      HStack {
-        Picker("Przejdź do kroku", selection: $index) {
-          ForEach(AccessStep.steps.indices, id: \.self) { i in
-            Text("\(i + 1). \(AccessStep.steps[i].title)").tag(i)
-          }
-        }.frame(maxWidth: 410, alignment: .leading)
+    let area = selected
+    let state = status(area)
+    return VStack(alignment: .leading, spacing: 16) {
+      HStack(alignment: .top) {
+        VStack(alignment: .leading, spacing: 5) {
+          Text(AccessGuide.groups.first { $0.folders.contains(area) }?.title ?? "Zakres")
+            .captionStyle()
+          Text(area.title).font(face(23, .bold))
+        }
         Spacer()
-        Button("Wstrzymaj i pokaż listę") { paused = true }
-      }.disabled(busy)
-      switch current {
-      case .folder(let area):
-        folderNotice
-        row(area, guided: true)
-        if area == .library || area == .trash { fullDiskHelp }
-      case .photos:
-        photos
-      case .external:
-        external
+        VStack(alignment: .trailing, spacing: 5) {
+          badge(state, size: 12)
+          Text(access.checked[area.rawValue].map(shortDate) ?? "Brak daty testu").small()
+        }.fixedSize()
+      }
+      Text(short(area.probe(in: access.home))).font(.system(size: 12, design: .monospaced))
+        .foregroundStyle(Color.sub).textSelection(.enabled).fixedSize(
+          horizontal: false, vertical: true)
+      VStack(alignment: .leading, spacing: 5) {
+        Text(state.label).font(face(14, .semibold))
+        resultNote(area, state: state)
+      }.font(face(13)).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(Color(scheme == .dark ? state.colors.bg : state.colors.fg))
+        .background(
+          scheme == .dark
+            ? Color(state.colors.bar).opacity(0.24) : Color(state.colors.bg),
+          in: RoundedRectangle(cornerRadius: 10))
+      LazyVGrid(
+        columns: [GridItem(.adaptive(minimum: 245), spacing: 16)], alignment: .leading, spacing: 14
+      ) {
+        field("Cel", area.reason)
+        field("Możliwe pytanie macOS", question(area))
+      }
+      field("Ograniczenia", limit(area))
+      if m.paths != [Monitor.home] {
+        Text("Zgoda dotyczy skanów wybranych folderów. Ich listę zmienisz w ustawieniach skanu.")
+          .small()
       }
       Divider()
       HStack {
-        Button("Wstecz") { index = position - 1 }.disabled(position == 0)
-        Spacer()
-        Button(last ? "Zakończ i pokaż listę" : "Dalej • \(AccessStep.steps[position + 1].title)") {
-          advance()
+        Button(state == .unknown || state == .skipped ? "Sprawdź i włącz" : "Ponów test") {
+          check(area)
+        }.buttonStyle(Action(prominent: true))
+        Button(state == .enabled ? "Wyłącz" : state == .skipped ? "Cofnij pominięcie" : "Pomiń") {
+          retry = .idle
+          access.set(state == .skipped ? .unknown : .skipped, for: area)
+          addEvent(
+            "\(area.title) • \(state == .enabled ? "wyłączono" : state == .skipped ? "cofnięto pominięcie" : "pominięto")"
+          )
+          if state == .enabled { m.scopeChanged() } else if state != .skipped && !paused { move(1) }
         }
-      }.disabled(busy)
+        if state == .reading { ProgressView().controlSize(.small) }
+      }
+      if area == .pictures || area == .trash || area == .library {
+        Button(area == .pictures ? "Biblioteka Zdjęć (osobna decyzja)" : "Pełny dostęp do dysku") {
+          retry = .idle
+          extra = area == .pictures ? .photos : .full
+        }.buttonStyle(.plain).foregroundStyle(Color.actionTint)
+      }
+    }.padding(20).frame(maxWidth: .infinity, alignment: .leading).box(radius: 12).disabled(busy)
+  }
+
+  private func field(_ name: String, _ text: String) -> some View {
+    VStack(alignment: .leading, spacing: 5) {
+      Text(name).captionStyle()
+      Text(text).font(face(13)).fixedSize(horizontal: false, vertical: true)
+    }.frame(maxWidth: .infinity, alignment: .topLeading)
+  }
+
+  private func question(_ area: Area) -> String {
+    switch area {
+    case .downloads, .desktop, .documents:
+      "Przy pierwszym odczycie macOS może zapytać o dostęp do tego folderu."
+    case .docker, .library: "macOS może poprosić o dostęp do danych innych aplikacji."
+    case .icloud, .cloud: "Dostawca chmury może wymagać osobnej zgody na odczyt."
+    case .trash: "Odczyt Kosza może wymagać pełnego dostępu do dysku w ustawieniach systemowych."
+    default: "macOS może zapytać o dostęp lub odmówić odczytu podfolderu bez pytania."
     }
   }
 
-  private func advance() {
-    if last { paused = true } else { index = position + 1 }
+  private func limit(_ area: Area) -> String {
+    switch area {
+    case .docker:
+      "Liczymy przydzielone bloki Docker.raw. Statystyki silnika opisują zawartość tego dysku, więc nie dodajemy ich do sumy."
+    case .desktop, .documents, .cloud, .icloud:
+      "Pomijamy pliki oznaczone jako dostępne tylko w chmurze."
+    case .library:
+      "Test dotyczy katalogu Mail. Inne kontenery mogą pozostać niedostępne. Dane Docker Desktop mają osobny zakres."
+    case .pictures, .movies, .music: "Skan pomija pakiety bibliotek Zdjęć, Muzyki, TV i iMovie."
+    case .trash: "Ten zakres nie obejmuje Koszy na dyskach zewnętrznych."
+    default: "Dostęp do folderu nadrzędnego nie gwarantuje odczytu wszystkich podfolderów."
+    }
   }
 
-  @ViewBuilder private var fullList: some View {
-    HStack {
-      Text("Wszystkie dostępy • przewodnik na kroku \(position + 1)").foregroundStyle(Color.sub)
-      Spacer()
-      Button("Wznów przewodnik") { paused = false }.disabled(busy)
+  @ViewBuilder private func resultNote(_ area: Area, state: ReadStatus) -> some View {
+    switch state {
+    case .unknown:
+      if access.checked[area.rawValue] != nil {
+        Text("Wynik z wcześniejszej wersji wymaga ponownego potwierdzenia.")
+      } else if access.evidence.contains(area) {
+        Text("Folder był widoczny w poprzednim skanie. Bieżący dostęp wymaga testu.")
+      } else {
+        Text(
+          "Zakres jest poza skanem. Udany test odczytu listy plików włączy go w kolejnych pomiarach."
+        )
+      }
+    case .skipped:
+      Text("Ten zakres jest pomijany. W każdej chwili możesz go sprawdzić.")
+    case .missing:
+      Text("Folderu nie znaleziono. Po przywróceniu lokalizacji ponów test.")
+    case .denied, .unavailable:
+      let full = area == .library || area == .trash
+      let pane = full ? "Pełny dostęp do dysku" : "Pliki i foldery"
+      Text(
+        "Sprawdź MyCleanMacTool w Prywatność i ochrona → \(pane). Po bezpośrednim powrocie do tego ekranu powtórzymy tylko ten test."
+      )
+      Button("Ustawienia i ponowny test") {
+        openSettings(full ? "AllFiles" : "FilesAndFolders", retrying: area)
+      }
+    case .enabled:
+      Text(
+        "Ostatnia próba odczytu powiodła się. Zakres można wyłączyć bez zmiany uprawnień w macOS.")
+    case .reading:
+      Text("Sprawdzamy, czy można odczytać listę plików.")
     }
-    Panel("Pliki i foldery", "folder.badge.questionmark") {
-      folderNotice
-      ForEach(AccessStep.folders) { area in row(area) }
-    }
-    Panel("Biblioteka Zdjęć", "photo.on.rectangle") { photos }
-    Panel("Narzędzia, chmury i inne aplikacje", "externaldrive.badge.checkmark") {
-      fullDiskHelp
-      ForEach(AccessStep.tools) { area in row(area) }
-    }
-    Panel("Dyski zewnętrzne i sieciowe", "externaldrive") { external }
   }
 
-  private var folderNotice: some View {
-    Text(
-      "Test odczytu listy plików może wywołać pytanie macOS. Udany test włącza ten zakres w skanie. Podfoldery mogą mieć własne ograniczenia."
-    ).small()
-  }
-
-  @ViewBuilder private var fullDiskHelp: some View {
-    Text(
-      "Pełny dostęp do dysku jest opcjonalny. Jeśli potrzebujesz szerszego skanu, dodaj MyCleanMacTool w Ustawieniach systemowych → Prywatność i ochrona → Pełny dostęp do dysku. macOS może wymagać ponownego uruchomienia aplikacji."
-    ).small()
-    Button("Otwórz Pełny dostęp do dysku") {
-      openSettings("AllFiles")
-    }.disabled(busy)
+  private func optionalDetails(_ item: OptionalCheck) -> some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Opcjonalne • poza przewodnikiem").captionStyle()
+      Label(item.rawValue, systemImage: item.icon).font(face(17, .semibold))
+      switch item {
+      case .photos: photos
+      case .full:
+        Text(
+          "Pełny dostęp do dysku pozwala objąć skanem więcej chronionych danych. Aplikacja nie potwierdza stanu tego uprawnienia. Sprawdź go w Ustawieniach systemowych → Prywatność i ochrona → Pełny dostęp do dysku. macOS może wymagać ponownego uruchomienia aplikacji."
+        )
+        Button("Otwórz ustawienia dostępu") { openSettings("AllFiles") }
+      case .external: external
+      }
+    }.padding(16).frame(maxWidth: .infinity, alignment: .leading).box().disabled(busy)
   }
 
   @ViewBuilder private var photos: some View {
-    HStack {
-      Text("Biblioteka Zdjęć • opcjonalne").font(face(14, .semibold))
-      Spacer()
-      Text("Stan w macOS • \(photoStatus)").foregroundStyle(Color.sky)
-    }
+    Label("Stan w macOS • \(photoStatus)", systemImage: "photo").foregroundStyle(Color.sky)
     Text(
-      "Dostęp do biblioteki jest niezależny od folderu Obrazy. Na życzenie policzymy dostępne zdjęcia przez PhotoKit. macOS może zaproponować odczyt i zapis. Aplikacja niczego nie zmienia, a monitoring pomija pakiety .photoslibrary."
-    ).small()
-    HStack {
-      if access.photos == .denied || access.photos == .restricted {
-        Button("Ustawienia Zdjęć") {
-          openSettings("Photos")
+      "Zgoda dla biblioteki jest niezależna od folderu Obrazy. PhotoKit pozwala na żądanie policzyć dostępne zdjęcia. macOS może zaproponować odczyt i zapis. Aplikacja niczego nie zmienia, a monitoring pomija pakiety .photoslibrary."
+    )
+    if access.photos == .denied || access.photos == .restricted {
+      Button("Ustawienia Zdjęć") { openSettings("Photos") }
+    } else {
+      Button(
+        access.photos == .notDetermined
+          ? "Poproś o dostęp i policz zdjęcia" : "Policz widoczne zdjęcia"
+      ) {
+        retry = .idle
+        counting = true
+        Task {
+          await access.countPhotos()
+          addEvent("Zdjęcia • \(photoStatus)")
+          counting = false
         }
-      } else {
-        Button(
-          access.photos == .notDetermined
-            ? "Poproś o dostęp i policz zdjęcia" : "Policz widoczne zdjęcia"
-        ) {
-          retry = .idle
-          counting = true
-          Task {
-            await access.countPhotos()
-            counting = false
-          }
-        }
-      }
-      if counting { ProgressView().controlSize(.small) }
-      if let n = access.photoCount { Text("Widoczne zdjęcia • \(n)").small() }
-    }.disabled(busy)
+      }.buttonStyle(Action(prominent: true))
+    }
+    if counting { ProgressView().controlSize(.small) }
+    if let n = access.photoCount { Text("Widoczne zdjęcia • \(n)").small() }
   }
 
   @ViewBuilder private var external: some View {
     Text(
-      "Wskaż konkretny folder do sprawdzenia. Test nie uruchamia skanu i nie włącza monitorowania zewnętrznego dysku."
-    ).small()
-    HStack {
-      Button("Wybierz i sprawdź…") {
-        retry = .idle
-        if let path = m.choose() {
-          readingExternal = true
-          access.external = "Sprawdzam…"
-          Task {
-            let status = await Task.detached { ReadStatus.check(path) }.value
-            access.external = (path as NSString).lastPathComponent + " • " + status.rawValue
-            readingExternal = false
-          }
+      "Sprawdź odczyt wybranego folderu na dysku zewnętrznym lub sieciowym. Test nie uruchamia skanu i nie włącza monitorowania. macOS może poprosić o dostęp do wolumenu."
+    )
+    Button("Wybierz i sprawdź…") {
+      retry = .idle
+      if let path = m.choose() {
+        readingExternal = true
+        access.external = "Sprawdzam…"
+        Task {
+          let status = await Task.detached { ReadStatus.check(path) }.value
+          access.external = (path as NSString).lastPathComponent + " • " + status.rawValue
+          addEvent("Test wolumenu • \(status.rawValue)")
+          readingExternal = false
         }
       }
-      Button("Zewnętrzne archiwum") { page = .archive }
-      if let result = access.external { Text(result).small() }
-    }.disabled(busy)
+    }.buttonStyle(Action(prominent: true))
+    if let result = access.external { Text(result).small() }
+    Button("Archiwum zewnętrzne") { page = .archive }
   }
 
   private var photoStatus: String {
@@ -297,66 +604,38 @@ struct AccessScreen: View {
   private func check(_ area: Area) {
     retry = .idle
     Task {
-      guard page == .access, phase == .active, !busy else { return }
+      guard page == .access, phase == .active, !busy, selected == area, extra == nil else { return }
       let before = access.scope.key
       await access.check(area)
       if access.scope.key != before { m.scopeChanged() }
     }
   }
 
-  private func row(_ area: Area, guided: Bool = false) -> some View {
-    let state: ReadStatus = access.checking == area ? .reading : access.states[area] ?? .unknown
-    let success = state == .enabled
-    let ready = state == .unknown || state == .skipped
-    return VStack(alignment: .leading, spacing: 9) {
-      Divider()
-      HStack(spacing: 10) {
-        Image(systemName: area.icon).frame(width: 22).foregroundStyle(Color.sky)
-        Text(area.title).font(face(14, .semibold))
-        Spacer()
-        Text(ready || state == .reading ? state.rawValue : "Ostatnio • \(state.rawValue)")
-          .font(face(12, .medium)).foregroundStyle(
-            success ? Color.good : ready ? Color.sub : Color.amber)
-        Button(ready ? "Sprawdź i włącz" : "Ponów test") { check(area) }
-          .buttonStyle(Action(prominent: guided && !success))
-        Button(
-          success ? "Wyłącz" : state == .skipped ? "Cofnij" : guided ? "Pomiń i dalej" : "Pomiń"
-        ) {
-          retry = .idle
-          access.set(state == .skipped ? .unknown : .skipped, for: area)
-          if success { m.scopeChanged() } else if guided && state != .skipped { advance() }
-        }
-      }.disabled(busy)
-      Text(area.reason).small()
-      HStack {
-        Text(short(area.probe(in: access.home))).font(.system(size: 11, design: .monospaced))
-          .foregroundStyle(Color.sub).textSelection(.enabled)
-        Spacer()
-        if let date = access.checked[area.rawValue] {
-          Text("Ostatni test • \(date.formatted(date: .abbreviated, time: .shortened))").small()
-        }
-      }
-      if state == .unknown && access.checked[area.rawValue] != nil {
-        Text(
-          "Wynik dotyczy poprzedniej wersji aplikacji. Sprawdź odczyt ponownie, żeby włączyć zakres."
-        ).small()
-      } else if state == .unknown && access.evidence.contains(area) {
-        Text("Widoczny w poprzednim skanie. Bieżący dostęp wymaga testu.").small()
-      }
-      if state == .denied || state == .unavailable {
-        let full = area == .library || area == .trash
-        Text(
-          full
-            ? "Sprawdź Pełny dostęp do dysku."
-            : "Sprawdź MyCleanMacTool w Prywatność i ochrona → Pliki i foldery."
-        ).small()
-        HStack {
-          Button("Ustawienia i ponowny test") {
-            openSettings(full ? "AllFiles" : "FilesAndFolders", retrying: area)
-          }.disabled(busy)
-          Text("Po powrocie prosto do tej zakładki ponowimy tylko ten test.").small()
-        }
-      }
+  private func addEvent(_ text: String) {
+    events = Array(([AccessEvent(date: Date(), text: text)] + events).prefix(3))
+  }
+
+  private var recent: some View {
+    let tests = AccessGuide.order.compactMap { area -> AccessEvent? in
+      guard let date = access.checked[area.rawValue], let state = access.states[area],
+        state != .unknown
+      else { return nil }
+      return AccessEvent(date: date, text: "\(area.title) • \(state.rawValue)")
     }
+    let entries = (events + tests).sorted { $0.date > $1.date }.prefix(3)
+    return VStack(alignment: .leading, spacing: 10) {
+      Text("Ostatnie zdarzenia").font(face(15, .bold))
+      if entries.isEmpty {
+        Text("Tu zobaczysz wyniki testów i zmiany zakresu.").small()
+      } else {
+        ForEach(entries) { event in
+          HStack {
+            Text(event.text).font(face(12, .medium))
+            Spacer()
+            Text(shortDate(event.date)).small()
+          }
+        }
+      }
+    }.padding(16).frame(maxWidth: .infinity, alignment: .leading).box()
   }
 }

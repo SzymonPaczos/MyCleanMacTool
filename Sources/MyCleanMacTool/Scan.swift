@@ -4,7 +4,29 @@ struct Proposal: Identifiable, Codable {
   let source: String
   let target: String?
   let reason: String
+  var allocated: Int64?
   var id: String { source }
+
+  func excluding(_ reason: String) -> Proposal {
+    Proposal(source: source, target: nil, reason: reason, allocated: allocated)
+  }
+
+  var photoKey: (stem: String, sidecar: Bool)? {
+    target == nil ? nil : photoIdentity
+  }
+
+  // Even an excluded sidecar can make the rest of its group unsafe to separate.
+  // The key includes the relative directory. Two shoots may reuse the same filename.
+  fileprivate var photoIdentity: (stem: String, sidecar: Bool)? {
+    let path = source as NSString
+    switch path.pathExtension.lowercased() {
+    case "xmp", "aae": return (path.deletingPathExtension, true)
+    case "cr2", "cr3", "nef", "arw", "dng", "raf", "rw2", "orf", "jpg", "jpeg",
+      "png", "heic", "tiff", "tif", "webp", "gif":
+      return (path.deletingPathExtension, false)
+    default: return nil
+    }
+  }
 }
 
 struct Archive: Codable {
@@ -13,6 +35,10 @@ struct Archive: Codable {
   let rows: [Proposal]
   let skipped: Int
   let errors: [String]
+  var totalBytes: Int64?
+  var freeBytes: Int64?
+  var measuredAt = Date()
+  var volumeName: String?
   var proposed: Int { rows.filter { $0.target != nil }.count }
 }
 
@@ -200,14 +226,17 @@ enum Scanner {
           }
         } else if kind != FTS_F {
           items.append(Proposal(source: relative, target: nil, reason: "Dowiązanie • zostaw"))
+        } else if info.st_nlink > 1 {
+          items.append(
+            Proposal(source: relative, target: nil, reason: "Do sprawdzenia • dowiązanie twarde"))
         } else {
-          let p = proposal(relative)
+          var p = proposal(relative)
+          p.allocated = Int64(info.st_blocks) * 512
           if let target = p.target {
             let key = target.precomposedStringWithCanonicalMapping.lowercased()
             if let index = conflicts[key] {
-              items[index] = Proposal(
-                source: items[index].source, target: nil, reason: "Konflikt nazw")
-              items.append(Proposal(source: relative, target: nil, reason: "Konflikt nazw"))
+              items[index] = items[index].excluding("Konflikt nazw")
+              items.append(p.excluding("Konflikt nazw"))
             } else {
               conflicts[key] = items.count
               items.append(p)
@@ -243,34 +272,34 @@ enum Scanner {
       report.recordFailure(.missing, area: area)
       skip("Brak folderu • " + area.title)
     }
-    if archive {
-      let photos = Set(
-        items.compactMap { item -> String? in
-          let file = item.source as NSString
-          guard item.target != nil,
-            [
-              "cr2", "cr3", "nef", "arw", "dng", "raf", "rw2", "orf", "jpg", "jpeg", "png", "heic",
-              "tiff", "tif",
-            ].contains(file.pathExtension.lowercased())
-          else { return nil }
-          return file.deletingPathExtension
-        })
-      for i in items.indices {
-        let file = items[i].source as NSString
-        if ["xmp", "aae"].contains(file.pathExtension.lowercased()),
-          !photos.contains(file.deletingPathExtension)
-        {
-          items[i] = Proposal(
-            source: items[i].source, target: nil, reason: "Do sprawdzenia • brak pary zdjęcia")
-        }
+    guard archive else { return (report, nil) }
+    var photos = Set<String>()
+    var sidecars = Set<String>()
+    var blocked = Set<String>()
+    for item in items {
+      guard let key = item.photoIdentity else { continue }
+      if key.sidecar { sidecars.insert(key.stem) } else { photos.insert(key.stem) }
+      if item.target == nil { blocked.insert(key.stem) }
+    }
+    blocked.formIntersection(sidecars)
+    for i in items.indices {
+      guard let key = items[i].photoKey else { continue }
+      if key.sidecar && !photos.contains(key.stem) {
+        items[i] = items[i].excluding("Do sprawdzenia • brak pary zdjęcia")
+      } else if blocked.contains(key.stem) {
+        items[i] = items[i].excluding("Do sprawdzenia • niepełny zestaw zdjęć i metadanych")
       }
     }
-    let plan =
-      archive
-      ? Archive(
-        root: path, volume: uuid,
-        rows: items.sorted { $0.source.utf8.lexicographicallyPrecedes($1.source.utf8) },
-        skipped: report.skipped, errors: report.errors) : nil
+    let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [
+      .volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
+    ])
+    let plan = Archive(
+      root: path, volume: uuid,
+      rows: items.sorted { $0.source.utf8.lexicographicallyPrecedes($1.source.utf8) },
+      skipped: report.skipped, errors: report.errors,
+      totalBytes: values?.volumeTotalCapacity.map { Int64($0) },
+      freeBytes: values?.volumeAvailableCapacity.map { Int64($0) },
+      measuredAt: Date(), volumeName: values?.volumeName)
     return (report, plan)
   }
 

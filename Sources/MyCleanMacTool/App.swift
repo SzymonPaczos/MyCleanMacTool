@@ -7,14 +7,33 @@ extension Color {
       red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,
       blue: Double(rgb & 255) / 255)
   }
-  static let canvas = Color(0x13171d), side = Color(0x10141a), panel = Color(0x1a202a),
-    elevated = Color(0x222a36)
-  static let ink = Color(0xf8fafc), sub = Color(0x94a3b8), muted = Color(0x64748b)
-  static let gold = Color(0xf5c518), sky = Color(0x79c4dc), amber = Color(0xeb9c25),
-    good = Color(0x35b26c)
-  static let edge = Color.white.opacity(0.06)
+
+  private static func adaptive(_ light: Int, _ dark: Int) -> Color {
+    Color(
+      nsColor: NSColor(name: nil) { appearance in
+        let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+        return NSColor(
+          srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+          blue: CGFloat(rgb & 255) / 255, alpha: 1)
+      })
+  }
+  static let canvas = adaptive(0xF6F6F8, 0x171719)
+  static let side = adaptive(0xECECEF, 0x202023)
+  static let panel = adaptive(0xFFFFFF, 0x252528)
+  static let elevated = adaptive(0xF6F6F8, 0x323236)
+  static let ink = adaptive(0x1C1C1E, 0xF6F6F8)
+  static let sub = adaptive(0x4A4A50, 0xC5C5CE)
+  static let muted = adaptive(0x5A5A60, 0xABABB4)
+  static let actionTint = adaptive(0x0A60C8, 0x82BCFF)
+  static let sky = adaptive(0x176B84, 0x77D4EA)
+  static let amber = adaptive(0x974200, 0xFFC379)
+  static let good = adaptive(0x1E6B34, 0x78DB97)
+  static let edge = adaptive(0xE2E2E7, 0x414148)
+  static let selectedRow = adaptive(0xD6E4F9, 0x243E64)
+  static let selectedText = adaptive(0x0A3F86, 0xC4DEFF)
+  static let notice = adaptive(0xE8F0FC, 0x1D324E)
 }
-func face(_ size: CGFloat = 13, _ weight: Font.Weight = .regular) -> Font {
+func face(_ size: CGFloat = 14, _ weight: Font.Weight = .regular) -> Font {
   .custom("Inter", fixedSize: size).weight(weight)
 }
 func decimal(_ n: Double, _ digits: Int = 1) -> String {
@@ -42,12 +61,12 @@ func stamp(_ s: Sample) -> String {
 func short(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
 
 extension View {
-  func box(_ tint: Color = .panel, radius: CGFloat = 10) -> some View {
+  func box(_ tint: Color = .panel, radius: CGFloat = 12) -> some View {
     background(tint, in: RoundedRectangle(cornerRadius: radius))
       .overlay(
         RoundedRectangle(cornerRadius: radius).strokeBorder(Color.edge).allowsHitTesting(false))
   }
-  func small() -> some View { font(face(11)).foregroundStyle(Color.sub) }
+  func small() -> some View { font(face(12)).foregroundStyle(Color.sub) }
   func captionStyle() -> some View {
     font(face(10, .semibold)).tracking(1).textCase(.uppercase).foregroundStyle(Color.sub)
   }
@@ -56,9 +75,9 @@ struct Action: ButtonStyle {
   var prominent = false
   @Environment(\.isEnabled) var enabled
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label.font(face(12, .semibold)).padding(.horizontal, 12).padding(.vertical, 8)
-      .foregroundStyle(prominent ? Color.side : Color.ink)
-      .box(prominent ? .gold : .elevated, radius: 6)
+    configuration.label.font(face(13, .semibold)).padding(.horizontal, 12).padding(.vertical, 8)
+      .foregroundStyle(prominent ? Color.white : Color.ink)
+      .box(prominent ? Color(0x0A60C8) : .elevated, radius: 8)
       .opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
   }
 }
@@ -73,8 +92,8 @@ struct Panel<Content: View>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       HStack(spacing: 7) {
-        Image(systemName: icon).foregroundStyle(Color.gold)
-        Text(title.uppercased()).font(face(12, .semibold)).tracking(0.5).foregroundStyle(Color.sub)
+        Image(systemName: icon).foregroundStyle(Color.actionTint)
+        Text(title).font(face(17, .bold)).foregroundStyle(Color.ink)
       }
       content()
     }.padding(.horizontal, 20).padding(.vertical, 18)
@@ -89,19 +108,20 @@ struct Heading: View {
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(title).font(face(22, .bold)).tracking(-0.6)
-      Text(detail).foregroundStyle(Color.sub).fixedSize(horizontal: false, vertical: true)
+      Text(title).font(face(28, .bold)).tracking(-0.6)
+      Text(detail).font(face(15)).foregroundStyle(Color.sub).fixedSize(
+        horizontal: false, vertical: true)
     }.frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 enum Page: String, CaseIterable {
-  case overview = "Przegląd dysku"
+  case access = "Dostępy"
+  case overview = "Przegląd"
+  case archive = "Archiwum zewnętrzne"
   case monitor = "Monitoring ciągły"
   case development = "Projekty i narzędzia"
   case folders = "Eksplorator folderów"
   case diagnostics = "Diagnostyka zmian"
-  case archive = "Zewnętrzne archiwum"
-  case access = "Dostępy"
   case settings = "Ustawienia skanu"
   var icon: String {
     switch self {
@@ -128,7 +148,7 @@ struct MyClean: App {
   }
   var body: some Scene {
     Window("MyCleanMacTool", id: "main") {
-      Shell().environmentObject(model).preferredColorScheme(.dark)
+      Shell().environmentObject(model)
         .environment(\.locale, Locale(identifier: "pl_PL"))
     }.defaultSize(width: 1210, height: 820).windowStyle(.hiddenTitleBar)
       .commands {
@@ -168,19 +188,13 @@ struct Shell: View {
   @State var setup = false
   var body: some View {
     VStack(spacing: 0) {
-      HStack(spacing: 7) {
-        Text("MyCleanMacTool").font(face(13, .semibold)).foregroundStyle(Color.sub)
-        Text("Tylko do odczytu").font(face(10, .medium)).foregroundStyle(Color.gold).padding(
-          .horizontal, 6
-        ).padding(.vertical, 3).box(.gold.opacity(0.12), radius: 4)
-      }.frame(maxWidth: .infinity).frame(height: 48)
-        .overlay(alignment: .trailing) {
-          HStack(spacing: 6) {
-            Circle().fill(Color.good).frame(width: 6, height: 6)
-            Text("Bezpieczny podgląd").small()
-          }.padding(.horizontal, 10).padding(.vertical, 4).box(.panel, radius: 20).padding(
-            .trailing, 18)
-        }
+      HStack(spacing: 8) {
+        Text("MyCleanMacTool").font(face(14, .bold))
+        Text("dostęp i diagnostyka").font(face(13)).foregroundStyle(Color.muted)
+        Spacer()
+        Label("Tylko do odczytu", systemImage: "lock")
+          .small().padding(.horizontal, 10).padding(.vertical, 4).box(.canvas, radius: 16)
+      }.padding(.leading, 94).padding(.trailing, 20).frame(height: 52).background(Color.side)
       Divider()
       if !m.configured || setup {
         Setup { archive in
@@ -197,12 +211,14 @@ struct Shell: View {
                 Text(error).foregroundStyle(Color.amber)
               }
               switch page {
-              case .overview: Dashboard(hours: $hours, page: $page)
+              case .overview:
+                AccessReminder(access: m.access, page: $page)
+                Dashboard(hours: $hours, page: $page)
               case .monitor: TimelineViewScreen(hours: $hours)
               case .development: DevScreen(page: $page)
               case .folders: Browser()
               case .diagnostics: Diagnostics()
-              case .archive: ArchiveScreen()
+              case .archive: ArchiveScreen(page: $page)
               case .access: AccessScreen(access: m.access, page: $page)
               case .settings: Preferences(setup: $setup)
               }
@@ -217,7 +233,7 @@ struct Shell: View {
           if m.running != nil {
             ProgressView().controlSize(.small)
             Text(m.progress).lineLimit(1).truncationMode(.middle)
-            Button("Anuluj") { m.cancel() }.buttonStyle(.plain).foregroundStyle(Color.gold)
+            Button("Anuluj") { m.cancel() }.buttonStyle(.plain).foregroundStyle(Color.actionTint)
           } else {
             Text("Obserwowane foldery • \(m.paths.count)")
           }
@@ -233,7 +249,7 @@ struct Shell: View {
     }.frame(minWidth: 1050, minHeight: 660).background(Color.canvas).ignoresSafeArea(
       .container, edges: .top
     )
-    .foregroundStyle(Color.ink).font(face()).tint(.gold).buttonStyle(Action())
+    .foregroundStyle(Color.ink).font(face()).tint(.actionTint).buttonStyle(Action())
     .onChange(of: page) { old, _ in if old == .access { reviewed = true } }
     .alert(
       "MyCleanMacTool",
@@ -245,32 +261,38 @@ struct Shell: View {
     }
   }
 
-  var sidebar: some View {
-    VStack(alignment: .leading, spacing: 2) {
+  private var sidebar: some View {
+    VStack(alignment: .leading, spacing: 4) {
       ForEach(Page.allCases, id: \.self) { item in
-        if item == .overview || item == .archive {
-          Text(item == .overview ? "Główny widok" : "Magazyn i narzędzia").captionStyle()
-            .padding(.leading, 10).padding(.top, item == .overview ? 10 : 24).padding(.bottom, 6)
+        if item == .monitor {
+          Divider().padding(.vertical, 8)
+          Text("Narzędzia").captionStyle().padding(.leading, 10).padding(.bottom, 4)
         }
         let active = page == item
         Button {
           page = item
         } label: {
           HStack(spacing: 10) {
-            Image(systemName: item.icon).font(.system(size: 15)).foregroundStyle(
-              active ? Color.gold : Color.sub
-            ).frame(width: 17)
-            Text(item.rawValue).font(face(13, active ? .semibold : .regular)).foregroundStyle(
-              active ? Color.ink : Color.sub)
-          }.padding(.horizontal, 12).frame(maxWidth: .infinity, alignment: .leading).frame(
-            height: 35
-          )
-          .background(active ? Color.elevated : Color.clear)
-          .overlay(alignment: .leading) { if active { Color.gold.frame(width: 3) } }
-          .clipShape(RoundedRectangle(cornerRadius: 6)).contentShape(Rectangle())
-        }.buttonStyle(.plain)
+            Image(systemName: item.icon).font(.system(size: 15)).frame(width: 17)
+            Text(item.rawValue).font(face(14, active ? .semibold : .regular))
+          }.foregroundStyle(active ? Color.selectedText : .ink)
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 36)
+            .background(active ? Color.selectedRow : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
       }
-      Spacer()
+      Divider().padding(.vertical, 10)
+      VStack(alignment: .leading, spacing: 8) {
+        Text(m.recording ? "Działa w tle" : "Monitoring wstrzymany").font(face(12, .semibold))
+        if m.recording {
+          schedule("Pomiar dysku · co 1 min", enabled: m.lastError == nil)
+          schedule(
+            m.paths.isEmpty ? "Brak folderów" : "Skan folderów · co \(m.interval) min",
+            enabled: !m.paths.isEmpty)
+        }
+      }.padding(.horizontal, 10)
+      Spacer(minLength: 4)
       Button {
         m.tick()
       } label: {
@@ -280,9 +302,34 @@ struct Shell: View {
             Text(m.live.map(stamp) ?? "Odśwież").font(face(12, .semibold))
           }
           Spacer()
-          Image(systemName: "arrow.clockwise").foregroundStyle(Color.gold)
+          Image(systemName: "arrow.clockwise").foregroundStyle(Color.actionTint)
         }.padding(12).box()
       }.buttonStyle(.plain).help("Zmierz wolne miejsce teraz").keyboardShortcut("r")
-    }.padding(.horizontal, 12).padding(.vertical, 16).frame(width: 230).background(Color.side)
+    }.padding(.horizontal, 12).padding(.vertical, 16).frame(width: 220).background(Color.side)
+  }
+
+  private func schedule(_ text: String, enabled: Bool) -> some View {
+    HStack(spacing: 8) {
+      Circle().fill(enabled ? Color.good : .muted).frame(width: 8, height: 8)
+      Text(text).small()
+    }
+  }
+}
+
+private struct AccessReminder: View {
+  @ObservedObject var access: AccessCenter
+  @Binding var page: Page
+
+  var body: some View {
+    if !access.awaitingConfirmation.isEmpty {
+      HStack(spacing: 12) {
+        Image(systemName: "hand.raised").foregroundStyle(Color.actionTint)
+        Text(
+          "Po aktualizacji część folderów czeka na ponowne potwierdzenie. Do tego czasu skaner je pomija."
+        )
+        Spacer()
+        Button("Sprawdź zakresy") { page = .access }.fixedSize()
+      }.padding(14).box(.notice)
+    }
   }
 }
