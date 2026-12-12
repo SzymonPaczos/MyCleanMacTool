@@ -104,7 +104,8 @@ struct BackupSource {
         formatter.string(from: date) == parts[3]
       else { return nil }
       let raw = String(parts[3])
-      return "\(raw.prefix(10))   \(raw.suffix(6).prefix(2)):\(raw.suffix(4).prefix(2)):\(raw.suffix(2))"
+      return
+        "\(raw.prefix(10))   \(raw.suffix(6).prefix(2)):\(raw.suffix(4).prefix(2)):\(raw.suffix(2))"
     }.sorted(by: >)
   }
 }

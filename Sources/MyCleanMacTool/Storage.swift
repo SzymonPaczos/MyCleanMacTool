@@ -53,6 +53,9 @@ struct Report: Codable, Identifiable {
   var errors = [String]()
   var entries = [Entry]()
   var development: [DevGroup]?
+  var scopeKey: String?
+  var excluded: [String]?
+  var denied: [String]?
   var id: String { path }
   var name: String { (path as NSString).lastPathComponent }
 }

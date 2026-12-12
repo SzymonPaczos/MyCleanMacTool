@@ -25,11 +25,13 @@ final class Monitor: ObservableObject {
   private var due = Date.distantPast
   private var nextPrune = Date().addingTimeInterval(86400)
   let prefs: UserDefaults
+  let access: AccessCenter
   static let isQA = Bundle.main.bundleIdentifier == "pl.szymonpaczos.MyCleanPreview"
   static let home = FileManager.default.homeDirectoryForCurrentUser.path
 
   init() {
     prefs = Self.isQA ? UserDefaults(suiteName: "local.myclean.preview")! : .standard
+    access = AccessCenter(prefs: prefs, home: Self.home)
     let folder =
       Self.isQA
       ? FileManager.default.temporaryDirectory.appendingPathComponent("MyCleanPreview")
@@ -53,6 +55,9 @@ final class Monitor: ObservableObject {
       history = try store.load(Sample.self, kind: "disk", since: now - 90 * 86400, limit: 140000)
       snapshots = try store.load(Snapshot.self, kind: "folders", since: now - 8 * 86400, limit: 200)
         .filter { $0.reports.map(\.path) == paths }
+      access.updateEvidence(snapshots.last?.reports ?? [])
+      let key = access.scope.key
+      snapshots.removeAll { $0.reports.contains { $0.scopeKey != key } }
     } catch { storageError = error.localizedDescription }
     if configured { tick() }
     timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
@@ -69,7 +74,7 @@ final class Monitor: ObservableObject {
       ".cargo/registry",
       "Library/Containers/com.docker.docker/Data/vms",
     ].map { Self.home + "/" + $0 }
-      .filter { FileManager.default.fileExists(atPath: $0) }
+      .filter { access.scope.excluded($0) == nil && FileManager.default.fileExists(atPath: $0) }
   }
   func configure(_ sources: [String], record: Bool) {
     if sources != paths { snapshots.removeAll() }
@@ -138,6 +143,11 @@ final class Monitor: ObservableObject {
     if recording && !paths.isEmpty { scan(.watch, roots: paths) }
   }
 
+  func scopeChanged() {
+    if running == .watch { cancel() }
+    snapshots.removeAll()
+    due = .distantPast
+  }
   func scan(_ job: Job, roots: [String]) {
     guard running == nil, !roots.isEmpty else { return }
     if job == .watch { due = Date().addingTimeInterval(Double(interval * 60)) }
@@ -145,6 +155,7 @@ final class Monitor: ObservableObject {
     progress = "Rozpoczynam odczyt…"
     if job == .browse { explorer = nil }
     if job == .archive { archive = nil }
+    let scope = job == .watch ? access.scope : nil
     let task = Task.detached(priority: .utility) { [weak self] () throws -> ([Report], Archive?) in
       var reports = [Report]()
       var plan: Archive?
@@ -157,13 +168,16 @@ final class Monitor: ObservableObject {
         progress(0)
         do {
           let result = try Scanner.scan(
-            path, archive: job == .archive, development: job == .watch, progress: progress)
+            path, archive: job == .archive, development: job == .watch, scope: scope,
+            progress: progress)
           reports.append(result.0)
           plan = result.1
         } catch {
           if job != .watch || Task.isCancelled { throw error }
           reports.append(
-            Report(path: path, volume: "", skipped: 1, errors: [error.localizedDescription]))
+            Report(
+              path: path, volume: "", skipped: 1, errors: [error.localizedDescription],
+              scopeKey: scope?.key))
         }
       }
       return (reports, plan)
@@ -180,6 +194,16 @@ final class Monitor: ObservableObject {
         guard !task.isCancelled else { return }
         switch job {
         case .watch:
+          guard scope?.key == access.scope.key else { return }
+          access.updateEvidence(reports)
+          for key in reports.flatMap({ $0.denied ?? [] }) {
+            if let area = Area(rawValue: key) { access.set(.denied, for: area) }
+          }
+          if scope?.key != access.scope.key {
+            snapshots.removeAll()
+            due = .distantPast
+            return
+          }
           let point = try Sample.measure()
           live = point
           let snap = Snapshot(sample: point, reports: reports)

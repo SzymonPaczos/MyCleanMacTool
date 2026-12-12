@@ -104,7 +104,7 @@ struct Roots: View {
   var body: some View {
     Panel("Obserwowane foldery", "folder") {
       Toggle(
-        "Cały katalog domowy wraz z ukrytymi folderami",
+        "Katalog domowy wraz z ukrytymi folderami • zgodnie z zakładką Dostępy",
         isOn: Binding(
           get: { selected == [Monitor.home] },
           set: { selected = $0 ? [Monitor.home] : [] }
@@ -129,7 +129,7 @@ struct Roots: View {
         }
       }
       Text(
-        "Zapisujemy lokalnie rozmiary i ścieżki największych pozycji. Rozpoznajemy worktree po krótkim pliku .git. System może poprosić o dostęp do chronionych folderów. Braki widać w diagnostyce."
+        "Zapisujemy lokalnie rozmiary i ścieżki największych pozycji. Rozpoznajemy worktree po krótkim pliku .git. Chronione foldery włączysz w zakładce Dostępy."
       ).small().fixedSize(horizontal: false, vertical: true)
     }
   }

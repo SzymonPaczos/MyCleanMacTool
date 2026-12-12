@@ -2,7 +2,7 @@
 
 **Co zajęło miejsce na Macu od wczoraj?** MyCleanMacTool pokazuje historię zajętości dysku, zmiany rozmiarów wybranych folderów i niewyjaśnioną część bilansu.
 
-**0.2.0 · wersja testowa na macOS.** Natywna aplikacja SwiftUI. Skaner odczytuje metadane i krótkie wskaźniki Git. Nie przenosi i nie usuwa plików. Podgląd archiwum działa lokalnie. Poczta, chmury i sterowanie przez asystenta są w planach.
+**0.3.0 · wersja testowa na macOS.** Natywna aplikacja SwiftUI. Skaner odczytuje metadane i krótkie wskaźniki Git. Nie przenosi i nie usuwa plików. Podgląd archiwum działa lokalnie. Integracje kont poczty i chmur oraz sterowanie przez asystenta są w planach.
 
 [Postęp prac](https://github.com/SzymonPaczos/MyCleanMacTool/issues) · [Plan wersji 0.1.0](https://github.com/SzymonPaczos/MyCleanMacTool/milestone/1) · [Zgłoś pomysł lub problem](https://github.com/SzymonPaczos/MyCleanMacTool/issues/new/choose)
 
@@ -17,10 +17,18 @@ open .build/MyCleanMacTool.app
 
 Skrypt buduje pakiet dla bieżącego Maca i podpisuje go lokalnie. Możesz skopiować gotową aplikację do `~/Applications`. Pakiet nie ma notaryzacji Apple. Wariant `./scripts/build.sh debug` tworzy osobny `MyCleanPreview.app` z historią w katalogu tymczasowym.
 
-1. Przy pierwszym uruchomieniu aplikacja automatycznie monitoruje cały katalog domowy `~`, również ukryte foldery. Aktualizacja zachowuje dotychczasowe ustawienia. W **Ustawieniach skanu** możesz zmienić zakres lub wyłączyć monitoring. macOS może wyświetlić własne pytania o dostęp.
+1. Przy pierwszym uruchomieniu zobaczysz **Dostępy**. Pomiary dysku i dostępnych folderów w `~` ruszają w tle, również dla ukrytych projektów. Po aktualizacji sprawdź zakres w **Dostępach**. W **Ustawieniach skanu** możesz zmienić foldery lub wyłączyć monitoring.
 2. W **Przeglądzie dysku** poczekaj na pierwszy skan. Po czynności, której wpływ chcesz zmierzyć, kliknij **Zmierz ponownie**. W **Diagnostyce zmian** rozwiń przedział między skanami.
 3. Próbki dysku są zbierane co minutę, foldery domyślnie co 15 minut. Harmonogram zmienisz w **Ustawieniach skanu**. Zamknięcie okna pozostawia aplikację na pasku menu. Zakończenie aplikacji przerywa pomiary.
 4. W **Zewnętrznym archiwum** wybierz folder. Sprawdź propozycje podziału według rozszerzeń. Opcjonalny eksport JSON zawiera ścieżki plików. Zapisz go poza źródłem, na dysku domowym. Pojedynczy plan mieści do 100 000 pozycji.
+
+## Dostępy
+
+- **Sprawdź i włącz** odczytuje listę plików we wskazanym katalogu. macOS może wówczas poprosić o zgodę. Po udanym teście ten zakres zostanie uwzględniony w kolejnych skanach obserwowanych folderów. Data oznacza wynik ostatniej próby. Podfoldery mogą mieć inne ograniczenia.
+- **Pomiń** lub **Wyłącz** wyklucza zakres z monitoringu. Zgodami systemowymi zarządzasz w Ustawieniach systemowych → Prywatność i ochrona. Po odmowie możesz wybrać **Ustawienia i ponowny test**. Zmiana zakresu zaczyna nową serię porównań folderów i zachowuje wykres dysku.
+- Monitoring domyślnie pomija Biurko, Dokumenty, Pobrane, Obrazy, Muzykę, Filmy, Kosz i większość Biblioteki. Katalogi Developer, Caches i Logs pozostają w zakresie. Docker Desktop, lokalne katalogi chmur oraz pozostałe dane aplikacji mają oddzielne opcje. Test danych aplikacji sprawdza katalog Mail, nie potwierdza pełnego dostępu do całego dysku.
+- **Zdjęcia** pokazują stan uprawnień PhotoKit. Na życzenie można policzyć widoczne zdjęcia. Ta opcja jest niezależna od folderu Obrazy. Monitoring pomija pakiety `.photoslibrary`.
+- Ręczny wybór folderu w eksploratorze lub archiwum to osobna operacja. Może wywołać systemowe pytanie o dostęp. Żaden pomiar nie wymaga nagrywania ekranu.
 
 ## Projekty i narzędzia
 

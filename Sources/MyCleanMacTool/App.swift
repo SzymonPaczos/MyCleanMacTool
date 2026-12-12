@@ -101,6 +101,7 @@ enum Page: String, CaseIterable {
   case folders = "Eksplorator folderów"
   case diagnostics = "Diagnostyka zmian"
   case archive = "Zewnętrzne archiwum"
+  case access = "Dostępy"
   case settings = "Ustawienia skanu"
   var icon: String {
     switch self {
@@ -110,6 +111,7 @@ enum Page: String, CaseIterable {
     case .folders: "folder"
     case .diagnostics: "stethoscope"
     case .archive: "externaldrive"
+    case .access: "hand.raised"
     case .settings: "slider.horizontal.3"
     }
   }
@@ -160,7 +162,8 @@ struct MyClean: App {
 
 struct Shell: View {
   @EnvironmentObject var m: Monitor
-  @State var page = Page.overview
+  @AppStorage("reviewedAccessV3") private var reviewed = false
+  @State var page = UserDefaults.standard.bool(forKey: "reviewedAccessV3") ? Page.overview : .access
   @State var hours = 24
   @State var setup = false
   var body: some View {
@@ -200,6 +203,7 @@ struct Shell: View {
               case .folders: Browser()
               case .diagnostics: Diagnostics()
               case .archive: ArchiveScreen()
+              case .access: AccessScreen(access: m.access, page: $page)
               case .settings: Preferences(setup: $setup)
               }
             }.padding(.horizontal, 28).padding(.vertical, 24)
@@ -220,13 +224,14 @@ struct Shell: View {
           Spacer()
           if let s = m.live { Text("Wolne \(bytes(s.free)) z \(bytes(s.total))") }
           Divider().frame(height: 12)
-          Text("Wersja 0.2.0")
+          Text("Wersja 0.3.0")
         }.small().padding(.horizontal, 16).frame(height: 32).background(Color.side)
       }
     }.frame(minWidth: 1050, minHeight: 660).background(Color.canvas).ignoresSafeArea(
       .container, edges: .top
     )
     .foregroundStyle(Color.ink).font(face()).tint(.gold).buttonStyle(Action())
+    .onChange(of: page) { old, _ in if old == .access { reviewed = true } }
     .alert(
       "MyCleanMacTool",
       isPresented: Binding(get: { m.message != nil }, set: { if !$0 { m.message = nil } })

@@ -45,15 +45,25 @@ enum Scanner {
 
   // Physical traversal with no change to the process working directory.
   static func scan(
-    _ path: String, archive: Bool = false, development: Bool = false,
+    _ path: String, archive: Bool = false, development: Bool = false, scope: AccessScope? = nil,
     progress: (Int) -> Void = { _ in }
   ) throws -> (Report, Archive?) {
+    if let area = scope?.excluded(path) {
+      return (
+        Report(
+          path: path, volume: "", skipped: 1,
+          errors: ["Pominięto • " + area.title + " • sprawdź Dostępy"], scopeKey: scope?.key,
+          excluded: [area.rawValue]), nil
+      )
+    }
     var root = stat()
     guard lstat(path, &root) == 0, root.st_mode & S_IFMT == S_IFDIR else {
       throw Problem("Folder niedostępny • " + path)
     }
     let uuid = try volume(path)
-    var report = Report(path: path, volume: uuid)
+    var report = Report(path: path, volume: uuid, scopeKey: scope?.key)
+    var excluded = Set<String>()
+    var denied = Set<String>()
     var projects = DevIndex()
     var groups = [String: Entry]()
     var seen = Set<ino_t>()
@@ -92,6 +102,13 @@ enum Scanner {
         continue
       }
       if [FTS_DNR, FTS_ERR, FTS_NS, FTS_DC].contains(kind) {
+        if let scope, node.fts_errno == EACCES || node.fts_errno == EPERM {
+          let failed = String(cString: node.fts_path)
+          for area in scope.enabled
+          where area.probe(in: scope.home) == failed || area.path(in: scope.home) == failed {
+            denied.insert(area.rawValue)
+          }
+        }
         let reason =
           String(cString: node.fts_path) + " • " + String(cString: strerror(node.fts_errno))
         if node.fts_level == 0 || node.fts_errno == EIO { throw Problem(reason) }
@@ -106,6 +123,18 @@ enum Scanner {
       let name = node.fts_path.advanced(by: Int(node.fts_pathlen) - Int(node.fts_namelen))
       if development && kind == FTS_D {
         projects.enter(depth, name: String(cString: name), bytes: report.bytes, files: report.files)
+      }
+      if let scope, kind == FTS_D {
+        let photoPackage = String(cString: name).lowercased().hasSuffix(".photoslibrary")
+        let area = depth <= 3 ? scope.excluded(String(cString: node.fts_path)) : nil
+        if photoPackage || area != nil {
+          fts_set(stream, ptr, FTS_SKIP)
+          let label = area?.rawValue ?? "Photos Library"
+          if excluded.insert(label).inserted {
+            skip("Poza zakresem • " + (area?.title ?? "Biblioteka Zdjęć") + " • zobacz Dostępy")
+          }
+          continue
+        }
       }
       if info.st_dev != root.st_dev || info.st_flags & UInt32(SF_DATALESS) != 0 {
         if kind == FTS_D { fts_set(stream, ptr, FTS_SKIP) }
@@ -163,6 +192,8 @@ enum Scanner {
       groups.values.sorted { $0.bytes == $1.bytes ? $0.path < $1.path : $0.bytes > $1.bytes }
         .prefix(100))
     if development { report.development = projects.result() }
+    if !excluded.isEmpty { report.excluded = excluded.sorted() }
+    if !denied.isEmpty { report.denied = denied.sorted() }
     if archive {
       let photos = Set(
         items.compactMap { item -> String? in

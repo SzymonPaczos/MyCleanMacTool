@@ -288,7 +288,10 @@ struct Dashboard: View {
             Color.amber.frame(width: 2)
           }
         Spacer(minLength: 0)
-        Button("Szczegółowa diagnostyka APFS") { page = .diagnostics }
+        HStack {
+          Button("Diagnostyka APFS") { page = .diagnostics }
+          Button("Dostępy") { page = .access }
+        }
       }.frame(minWidth: 327, idealWidth: 390, maxWidth: 420)
     }.fixedSize(horizontal: false, vertical: true)
   }
