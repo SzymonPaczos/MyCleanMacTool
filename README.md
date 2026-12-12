@@ -52,6 +52,10 @@ W **Diagnostyce zmian** rozwiń migawki lokalne lub podłączony dysk kopii APFS
 
 ## Kolejność prac
 
+[Rejestr tematów](docs/tematy.md) pokazuje bieżący stan prac i następne kroki.
+
+### Pierwotny plan prac z wersji 0.1.0
+
 | Etap | Zakres | Zadania |
 |---|---|---|
 | 0.1.0 · macOS | Pierwsze uruchomienie, historia pomiarów, wyjaśnianie zmian i plan archiwum | [Konfiguracja](https://github.com/SzymonPaczos/MyCleanMacTool/issues/3) · [Wykres](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) · [Diagnoza](https://github.com/SzymonPaczos/MyCleanMacTool/issues/5) · [Archiwum](https://github.com/SzymonPaczos/MyCleanMacTool/issues/1) |
@@ -76,6 +80,7 @@ python3 -B tests/test_notes.py
 
 ## Dokumentacja
 
+- [Zasady współpracy w repozytorium](AGENTS.md)
 - [Jak będzie wyglądała praca z aplikacją](docs/produkt.md)
 - [Jak rozliczyć zajęte miejsce i uniknąć podwójnego liczenia](docs/pomiary.md)
 - [Etapy i scenariusze testowe](docs/plan.md)
