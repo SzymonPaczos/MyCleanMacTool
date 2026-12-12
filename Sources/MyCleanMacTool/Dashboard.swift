@@ -449,25 +449,42 @@ struct Dashboard: View {
 
   var body: some View {
     let data = cache.read(m, hours: hours)
-    let selected = data.swings.firstIndex { $0.id == selectedID } ?? (data.swings.isEmpty ? nil : 0)
-    HStack(alignment: .top) {
+    let selected = selection(in: data.swings)
+    overviewHeading(data.volumeName)
+    if let point = m.live { SpacePanel(point: point, range: data.series.range, hours: hours) }
+    historyPanel(data, selected: selected)
+    if let selected {
+      SwingAnalysis(swing: data.swings[selected], letter: letters[selected], page: $page)
+    }
+    latest(data.scans)
+  }
+
+  private func selection(in swings: [DiskSwing]) -> Int? {
+    guard let selectedID else { return swings.indices.first }
+    return swings.firstIndex { $0.id == selectedID } ?? swings.indices.first
+  }
+
+  private func overviewHeading(_ volumeName: String) -> some View {
+    let diskTime = m.live.map(stamp) ?? "—"
+    let folderTime = m.snapshots.last.map { stamp($0.sample) } ?? "—"
+    return HStack(alignment: .top) {
       Heading(
-        "Przegląd · " + data.volumeName,
+        "Przegląd · " + volumeName,
         "Wybierz wahanie, aby sprawdzić, które katalogi się zmieniły, czego skan nie objął i jaka część bilansu pozostaje niewyjaśniona."
       )
       VStack(alignment: .trailing, spacing: 6) {
-        Text(
-          "Pomiar • " + (m.live.map(stamp) ?? "—") + "\nSkan • "
-            + (m.snapshots.last.map { stamp($0.sample) } ?? "—")
-        ).small().multilineTextAlignment(.trailing)
+        Text("Pomiar • \(diskTime)\nSkan • \(folderTime)").small().multilineTextAlignment(.trailing)
         Period(hours: $hours)
       }
     }
-    if let point = m.live { SpacePanel(point: point, range: data.series.range, hours: hours) }
-    VStack(alignment: .leading, spacing: 12) {
+  }
+
+  private func historyPanel(_ data: OverviewCache, selected: Int?) -> some View {
+    let activeID: DiskSwing.ID? = selected.map { data.swings[$0].id }
+    return VStack(alignment: .leading, spacing: 12) {
       Trend(
         series: data.series, hours: hours, swings: data.swings,
-        selected: selected.map { data.swings[$0].id }, select: { selectedID = $0 },
+        selected: activeID, select: { selectedID = $0 },
         showTable: { page = .monitor }
       )
       if selected != nil {
@@ -488,10 +505,6 @@ struct Dashboard: View {
           .font(face(12, .medium))
       }
     }
-    if let selected {
-      SwingAnalysis(swing: data.swings[selected], letter: letters[selected], page: $page)
-    }
-    latest(data.scans)
   }
 
   private func latest(_ scans: [Snapshot]) -> some View {
