@@ -2,7 +2,15 @@
 
 [Produkt](produkt.md) · [Testy](plan.md) · [Archiwum](archiwum.md)
 
-Poniższy projekt techniczny opisuje hipotezy do sprawdzenia na macOS. Liczby ilustrują scenariusze do odtworzenia na danych testowych.
+## Jak działa Przegląd
+
+Zmiana zajętości to liczba zajętych bajtów na końcu przedziału pomniejszona o stan początkowy. Dodatni znak oznacza przyrost. Przykładowo wzrost z 78% do 79% na dysku 1 TB to 1 punkt procentowy, czyli 10 GB. Jeżeli obserwowane katalogi urosły o 6 GB, pozostałe 4 GB wymagają wyjaśnienia.
+
+[Algorytm](../Sources/MyCleanMacTool/DiskChanges.swift) porządkuje przedziały według bezwzględnej zmiany. Porównuje kolejne skany folderów, gdy odpowiadają im próbki dysku. Gdy brakuje skanów lub chwilowy skok przekracza zmianę netto, uwzględnia też różnice między sąsiednimi próbkami bez przypisywania ich katalogom. Przerwa powyżej 105 sekund, inny wolumen lub zmiana pojemności przerywają serię. Tylko pełne, zgodne skany pozwalają obliczyć resztę bilansu.
+
+## Założenia do dalszych eksperymentów
+
+Poniższe scenariusze obejmują także hipotezy do sprawdzenia. W przykładach liczonych od strony **wolnego miejsca** znak jest przeciwny do zmiany zajętości w aplikacji.
 
 ## Pięć niezależnych odpowiedzi
 

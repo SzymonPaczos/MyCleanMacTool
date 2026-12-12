@@ -2,7 +2,13 @@
 
 [Plan jednym kliknięciem](https://github.com/SzymonPaczos/MyCleanMacTool/issues/1) · [Wykonanie](https://github.com/SzymonPaczos/MyCleanMacTool/issues/2) · [Późniejsza analiza treści](https://github.com/SzymonPaczos/MyCleanMacTool/issues/6)
 
-## Jak to ma działać
+## Obecny podgląd
+
+**Zaproponuj porządek** uruchamia jednorazowy odczyt wybranego folderu. Skaner proponuje kategorię według rozszerzenia i zachowuje względną ścieżkę. Podsumowanie pokazuje przydzielone bloki zaznaczonych pozycji. Twarde dowiązania wymagają ręcznej oceny. Zdjęcia oraz XMP i AAE o tym samym rdzeniu nazwy w tym samym folderze wybierane są wspólnie.
+
+W eksporcie JSON każda pozycja zachowuje źródło. Odznaczone pliki mają pusty cel i powód pominięcia. Raport zawiera prywatne nazwy, więc należy zachować go lokalnie. Podgląd nie analizuje treści, nie potwierdza duplikatów i nie wykonuje operacji na plikach.
+
+## Docelowy zakres analizy
 
 Wybieram dysk albo folder i klikam **Zaproponuj porządek**. Dostaję mapę zbioru i podgląd nowej struktury. Mogę wybrać porządek według wydarzeń, dat, rodzajów materiałów lub istniejących folderów. Wykluczam całe gałęzie, poprawiam nazwy i sprawdzam wątpliwe przypadki. Pierwsze wydanie kończy pracę na tym etapie.
 

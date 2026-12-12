@@ -1,34 +1,39 @@
-# Rejestr tematów MyCleanMacTool
+# Stan projektu i priorytety
 
-[Uruchomienie i testy](../README.md) · [Zgłoszenia](https://github.com/SzymonPaczos/MyCleanMacTool/issues) · [Scenariusze testowe](plan.md)
+[Uruchomienie](../README.md) · [Plan weryfikacji](plan.md) · [GitHub Issues](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
-**Stan na 12 grudnia 2026 · wersja testowa 0.3.2.** Statusy poniżej opisują aplikację i prace projektowe. Każdy temat ma następny krok, od którego można wznowić pracę.
+**[0.4.0](https://github.com/SzymonPaczos/MyCleanMacTool/commit/da8547f) · macOS 14+ · wersja testowa**
 
-## Decyzje
+Weryfikacja lokalna obejmuje 41 testów Swift, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
 
-- Najpierw macOS. Priorytetem jest wyjaśnianie zmian zajętości dysku podczas pracy nad projektami.
-- Monitoring dostępnej części katalogu domowego rusza automatycznie. Sprawdzanie chronionych lokalizacji jest osobnym krokiem. Użytkownik może je pominąć i nadal korzystać z pomiarów dysku.
-- Skaner nie przenosi ani nie usuwa plików. Historia zostaje na Macu. W publicznej dokumentacji i testach używamy danych przykładowych.
+Najważniejsze pytanie brzmi **co zajęło miejsce między dwoma pomiarami?** Pierwszy scenariusz to instalacja zależności i kompilacja projektu. Użytkownik powinien móc wskazać zmienione katalogi i powiedzieć, jakiej części zmiany nie udało się wyjaśnić.
 
-## Do kontynuacji
+## Co działa i jak to sprawdzić
 
-| Temat | Co działa i jakie są ograniczenia | Następny krok |
+| Obszar | Dostępne w aplikacji | Następna próba |
 |---|---|---|
-| [Dostępy #3](https://github.com/SzymonPaczos/MyCleanMacTool/issues/3) | [Wersja 0.3.2](https://github.com/SzymonPaczos/MyCleanMacTool/commit/6acbaab) prowadzi przez 14 zakresów, PhotoKit i dyski zewnętrzne. Utrata dostępu wstrzymuje automatyczne próby odczytu. Przeszły 23 testy Swift i 5 testów notatek. Dwa kolejne skany domyślnego zakresu na Macu zakończyły się bez pytań o zgody. | Na koncie testowym macOS sprawdzić rzeczywiste pytania systemu, odmowę, cofnięcie zgody oraz jej przywrócenie po aktualizacji aplikacji. Dotąd odmowę i powrót z ustawień sprawdzono w testach z symulowanymi zdarzeniami. |
-| Interfejs w Claude Design | W projekcie „MyCleanMacTool • dostęp i diagnostyka” jest już ekran Dostępy z podglądem Play. Opus 5.5 opracowuje też przegląd dysku i archiwum. Wcześniejszy plik HTML to osobna koncepcja. | W tym samym projekcie zweryfikować scenariusz Pobranych, pominięcia i wznowienia. Porównać projekt z działającą aplikacją przed przeniesieniem zmian do SwiftUI. |
-| [Historia #4](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) i [diagnostyka #5](https://github.com/SzymonPaczos/MyCleanMacTool/issues/5) | Wykres dysku i porównania folderów obejmują m.in. Docker, npm i worktree Git. Kategorie mogą się pokrywać. Nie znamy procesu odpowiedzialnego za zapis. | Odtworzyć na danych testowych instalację zależności i kompilację. Sprawdzić [bilans](pomiary.md), również przy niepełnym skanie i zmianie zakresu. |
-| Time Machine | Widać daty migawek. Z samych dat nie da się ustalić wcześniejszej zajętości dysku. | Na testowych kopiach porównać rozmiary tego samego folderu. Oznaczyć źródło, wykluczenia i braki. Oddzielić te obserwacje od pomiarów dysku na żywo. |
-| [Plan archiwum #1](https://github.com/SzymonPaczos/MyCleanMacTool/issues/1) | Działa podgląd grupowania według rozszerzeń i eksport planu JSON. | Sprawdzić [scenariusze archiwum](archiwum.md) przy konflikcie nazw, plikach towarzyszących i odłączeniu dysku. |
+| [Dostępy #3](https://github.com/SzymonPaczos/MyCleanMacTool/issues/3) | Monitoring dostępnej części katalogu domowego rusza przy pierwszym uruchomieniu. Przewodnik pokazuje 14 zakresów i osobne opcje dla PhotoKit, pełnego dostępu oraz testu wolumenu. Utrata dostępu wstrzymuje automatyczne próby. | Na koncie testowym sprawdzić odmowę w oknie macOS, powrót z ustawień i cofnięcie zgody po aktualizacji. Testy automatyczne symulują te zdarzenia. |
+| [Historia dysku #4](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) | Przegląd pokazuje wolne miejsce, szacunek macOS dla ważnych zapisów i do trzech wahań do zbadania. Wykres zachowuje przerwy w pomiarach. Dostępna jest tabela próbek. | Zmierzyć obciążenie i przyrost bazy w spoczynku oraz podczas kompilacji. Sprawdzić ciągłość historii po uśpieniu. |
+| [Diagnostyka projektów #5](https://github.com/SzymonPaczos/MyCleanMacTool/issues/5) | Skaner rozpoznaje m.in. obraz Docker Desktop, pamięć npm, zależności i katalogi robocze Git. [Bilans](pomiary.md) wymaga porównywalnych skanów. Statystyki silnika Docker są pokazywane oddzielnie. | Odtworzyć dwa przeciwstawne zdarzenia o niewielkim saldzie. Sprawdzić, czy brak próbki i odmowa dostępu pozostają widoczne w analizie. |
+| [Archiwum zewnętrzne #1](https://github.com/SzymonPaczos/MyCleanMacTool/issues/1) | Wybór plików, proponowane ścieżki według rozszerzeń, alokacja i eksport JSON. Zdjęcia oraz powiązane XMP i AAE są wybierane razem. | Na nośniku testowym sprawdzić konflikty nazw, pary Live Photos i odłączenie podczas odczytu. [Kryteria bezpieczeństwa](archiwum.md) obejmują zachowanie oryginałów. |
 
-## Pomysły do oceny
+## Decyzje projektowe
 
-| Temat | Pierwsza próba |
+- **Zakres na starcie.** W [pierwszej wersji](https://github.com/SzymonPaczos/MyCleanMacTool/commit/6e1c63a) konfiguracja poprzedzała pomiary. [Automatyczny start](https://github.com/SzymonPaczos/MyCleanMacTool/commit/8cdb498) pozwala od razu tworzyć historię. [Oddzielne zgody](https://github.com/SzymonPaczos/MyCleanMacTool/commit/6acbaab) pozwalają pominąć chronione foldery. Zmiana zakresu rozpoczyna nowe porównanie folderów i zachowuje historię dysku.
+- **Wiarygodność pomiaru.** Wykres pokazuje zmianę zajętości wolumenu. Skan katalogu mierzy przydzielone bloki. Aplikacja nie identyfikuje procesu odpowiedzialnego za zapis. Pominięcie folderu nie oznacza zwolnienia miejsca.
+- **Granica zapisu.** Skaner pozostawia pliki na miejscu. Historia zostaje na Macu. Zaznaczenie w archiwum zmienia plan. Rozmiar zaznaczonych plików nie przesądza o możliwym odzysku miejsca.
+
+## Sprawdzenie interfejsu
+
+Trzy widoki z prototypu Claude Design zaimplementowano w SwiftUI. [Test układu](../tests/MyCleanMacToolTests/LayoutTests.swift) sprawdza wymiary widoków w jasnym i ciemnym motywie przy dwóch szerokościach okna. Pozostaje przejść całą ścieżkę klawiaturą i z VoiceOver w działającej aplikacji.
+
+## Dalsze kierunki
+
+| Temat | Co trzeba ustalić przed wdrożeniem |
 |---|---|
-| [Wykonanie planu #2](https://github.com/SzymonPaczos/MyCleanMacTool/issues/2) | Na kopiach testowych sprawdzić weryfikację integralności i wznowienie kopiowania po przerwaniu. Zachować źródło. |
-| [Analiza treści #6](https://github.com/SzymonPaczos/MyCleanMacTool/issues/6) | Porównać lokalną klasyfikację przykładowych plików z regułami według rozszerzeń. |
-| [Opcjonalny asystent #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) | Przetestować rozmowę z wybranym agentem i widoczne nawigowanie po aplikacji. [Prototyp notatek](agenci.md) pozostaje niezależny od sposobu organizacji projektów. |
-| Poczta, chmury i [inne platformy](platformy.md) | Rozdzielić dane lokalne i stan konta na przykładzie testowym. Osobno ocenić zakres Windows, iOS, iPadOS i Androida. |
-
-## Aktualizacja rejestru
-
-Przy zmianie wątku zapisz stan i następny krok poprzedniego tematu. Dodaj nowy temat lub uzupełnij istniejący wpis. Po weryfikacji podaj wynik, wersję i odnośnik do zgłoszenia lub zmiany w kodzie. Zachowaj nierozstrzygnięte kwestie.
+| Time Machine | Dziś widoczne są daty migawek. Na testowych kopiach porównać ten sam folder i oznaczyć źródło, wykluczenia oraz braki. Sama data nie odtwarza dawnej zajętości wolumenu. |
+| [Kopia według planu #2](https://github.com/SzymonPaczos/MyCleanMacTool/issues/2) | Na danych jednorazowych sprawdzić integralność kopii, kolizję nazw i wznowienie po przerwaniu. Zachować źródło. |
+| [Lokalna analiza treści #6](https://github.com/SzymonPaczos/MyCleanMacTool/issues/6) | Porównać trafność klasyfikacji z regułami według rozszerzeń na przykładowym zbiorze. Analiza treści wymaga osobnego wyboru. |
+| [Opcjonalny asystent #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) | Przetestować rozmowę z wybranym agentem i widoczną nawigację z możliwością przerwania. [Prototyp wymiany notatek](agenci.md) działa osobno i nie wymaga zmiany układu projektów. |
+| Poczta i chmury | Oddzielić lokalną kopię od stanu konta. Sprawdzić zachowanie przy braku sieci i cofnięciu zgody. |
+| [Inne platformy](platformy.md) | Po sprawdzeniu scenariusza na Macu ocenić osobno możliwości Windows, iOS, iPadOS i Androida. |

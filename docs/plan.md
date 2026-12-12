@@ -1,24 +1,35 @@
-# Plan pierwszej wersji i testy odbioru
+# Plan weryfikacji MyCleanMacTool
 
-[Start](../README.md) · [Produkt](produkt.md) · [Zasady pomiarów](pomiary.md)
+[Uruchomienie](../README.md#jak-uruchomić) · [Stan prac](tematy.md) · [Zasady pomiarów](pomiary.md)
 
-Pierwsza wersja testowa 0.1.0 łączy część etapów 1 i 2 w jednym procesie SwiftUI ze skanerem Swift i bazą SQLite. [Instrukcja uruchomienia i aktualny zakres](../README.md#jak-uruchomić) opisuje działające funkcje. Poniższe scenariusze są planem dalszych prac i odbioru.
+## Testy automatyczne
 
-## Kolejność prac
+Polecenie `swift test` uruchamia testy pakietu. Pojedynczy zestaw można wybrać przez `swift test --filter AccessLifecycleTests`.
 
-| Etap | Co powstaje | Warunek przejścia |
+| Obszar | Testy | Co można sprawdzić |
 |---|---|---|
-| 0 · odtwarzanie przypadków | Czytnik zapisanych próbek, wynik zdarzeń i tekst bez modelu. Najpierw E1–E3 z poniższych scenariuszy. | Pełna zgodność bilansów, blokad i niepewności z testami 01–04. |
-| 1 · pomiar lokalny | Mały proces Swift, lokalne SQLite, odczyt wolumenu i wybranych folderów. Dwie wersje pomiaru porównane na tym samym zakresie. | Testy 05–10. Znamy koszt działania po uśpieniu, podczas kompilacji i bez obciążenia. |
-| 2 · MVP | SwiftUI, Przegląd, Zmiany, Dysk, inspektor, symulacja planu i Historia. Podgląd archiwum zewnętrznego. Adaptery narzędzi programistycznych i AI rozwijane stopniowo. | Testy 11–15, 29–31 i eksperyment użyteczności. Brak operacji usuwania. |
-| 3 · monitoring i konta | Prognozy po zebraniu danych, podgląd lokalnych kopii iCloud i próba Proton na koncie testowym. Osobny raport pokrycia. | Testy 16–19. Dla każdej integracji znany zakres, koszt odczytu, zachowanie offline i metoda odłączenia. |
-| 4 · osobna decyzja o zapisie | Podgląd reguł, jedna odtwarzalna klasa, dziennik i weryfikacja. Opcjonalny model lokalny. | Testy 20–22. Próby na kopiach testowych. Żadna funkcja zapisu nie wynika z samego ukończenia MVP. |
+| [Dostępy #3](https://github.com/SzymonPaczos/MyCleanMacTool/issues/3) | [Zakres](../tests/MyCleanMacToolTests/AccessTests.swift), [przewodnik](../tests/MyCleanMacToolTests/AccessGuideTests.swift), [zmiany dostępu](../tests/MyCleanMacToolTests/AccessLifecycleTests.swift) | Wykluczenia w drzewie testowym, trwałość wyboru, utrata dostępu i jednokrotne ponowienie próby po powrocie z ustawień. |
+| [Historia #4](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) i [bilans #5](https://github.com/SzymonPaczos/MyCleanMacTool/issues/5) | [StorageTests](../tests/MyCleanMacToolTests/StorageTests.swift), [DiskChangesTests](../tests/MyCleanMacToolTests/DiskChangesTests.swift) | Pojemność wolumenu, ponowne otwarcie SQLite, usuwanie starych próbek, dowiązania, przerwy w pomiarach i porównywalność zakresów. |
+| Narzędzia programistyczne | [DevTests](../tests/MyCleanMacToolTests/DevTests.swift) | Rozpoznawanie worktree i zagnieżdżonych zależności, zgodność starszych raportów, interpretacja danych Dockera i nazw migawek. |
+| [Plan archiwum #1](https://github.com/SzymonPaczos/MyCleanMacTool/issues/1) | [StorageTests](../tests/MyCleanMacToolTests/StorageTests.swift), [ArchiveSelectionTests](../tests/MyCleanMacToolTests/ArchiveSelectionTests.swift) | Powtarzalny plan, ochrona repozytorium, wybór powiązanych plików XMP i AAE, suma zaznaczonych bajtów oraz zachowanie wyjątków po eksporcie. |
 
-**Wybór technologii do sprawdzenia.** Rozważamy SwiftUI i osobny skaner Rust. Zacząć od jednego modułu Swift z protokołem źródła pomiarów. Porównać czas, pamięć i liczbę odczytów na katalogu z wieloma małymi plikami oraz na dużym obrazie rzadkim. Wyodrębnić silnik Rust, gdy wynik albo konkretna potrzeba przenośności uzasadni koszt drugiego procesu. Dane historyczne zostają lokalnie. Baza powinna umieć usunąć ścieżki wybranego projektu bez usuwania pozostałych pomiarów.
+[Test eksportu](../tests/MyCleanMacToolTests/ArchiveExportTests.swift) sprawdza odrzucenie zapisu w źródle i ochronę istniejących plików. [Test układu](../tests/MyCleanMacToolTests/LayoutTests.swift) mierzy widoki z danymi przykładowymi bez otwierania okna. Oba zestawy uruchamia również [konfiguracja CI](../.github/workflows/macos.yml).
 
-## Zadanie do implementacji w module wyjaśniania zmian
+## Próby ręczne na macOS
 
-Na danych testowych przygotować funkcję przyjmującą zbiór obserwacji i przedział czasu. Zwraca osobne zdarzenia, zmianę netto, niewyjaśnioną część, identyfikatory źródeł i decyzję dla każdego obiektu. Przygotować syntetyczne dane wejściowe i osobne oczekiwane wyniki dla E1–E3. Odtworzenie nie wymaga Dockera, uprawnień systemowych, sieci ani Ollamy. Przykład wyjścia dla 13:00–13:22 poniżej.
+Użyj osobnego konta testowego, przykładowych danych i pakietu zbudowanego przez `./scripts/build.sh debug`. Zanotuj wersję systemu, wersję aplikacji, zakres i wynik każdej próby. Do zgłoszenia wystarczą kroki odtworzenia i zaobserwowane zachowanie.
+
+1. **Pierwszy start.** Pomiń Pobrane i pozostaw monitoring włączony na dwa skany. Sprawdź, czy przybywa próbek na wykresie, a skaner nie pyta w tle o pominięty folder.
+2. **Odmowa i powrót.** Uruchom test Pobranych i odmów dostępu. Przywróć zgodę w ustawieniach macOS. Wróć bezpośrednio do tej samej pozycji. Oczekuj jednej ponownej próby. Powtórz z przejściem do innej aplikacji i sprawdź, czy oczekująca próba została anulowana.
+3. **Zmiana zakresu.** Cofnij zgodę na obserwowany folder. Sprawdź, czy brak odczytu nie pojawia się jako zwolnione miejsce. Po zainstalowaniu kompilacji z innym podpisem sprawdź, czy poprzednio włączone zakresy czekają na potwierdzenie.
+4. **Przyrost w projekcie.** Wybierz dostępny folder testowy. Po pierwszym skanie dodaj plik do zagnieżdżonego `node_modules` i ponów skan. Sprawdź pojedyncze ujęcie zmiany w kategorii oraz niezależny wynik całego wolumenu.
+5. **Archiwum zewnętrzne.** Na nośniku testowym umieść zdjęcie z plikiem XMP, osobny XMP i repozytorium Git. Odznacz plik towarzyszący zdjęciu. Sprawdź, czy zdjęcie również zostało odznaczone. Wyeksportuj plan poza źródłem i potwierdź zachowanie obu wpisów oraz przyczyn pominięcia. Porównaj zawartość nośnika przed próbą i po niej.
+
+## Projekt rozpoznawania zdarzeń
+
+Obecna aplikacja porównuje skany. Kolejny eksperyment ma sprawdzić, czy ze zbioru obserwacji można odtworzyć dwa zdarzenia o przeciwnych skutkach, nawet gdy końcowe saldo jest niewielkie. Do prób E1–E3 przygotujemy syntetyczne dane i oczekiwane wyniki niezależne od dostępu do Dockera i usług sieciowych.
+
+Przykładowy wynik dla E1 i E2, z punktu widzenia **wolnego miejsca**. Wzrost zajętości na wykresie aplikacji ma przeciwny znak.
 
 ```json
 {
@@ -33,11 +44,11 @@ Na danych testowych przygotować funkcję przyjmującą zbiór obserwacji i prze
 }
 ```
 
-Dane są zaokrąglonymi liczbami z eksperymentu. Produkcyjny format używa całkowitych bajtów. W przypadku późniejszego pomiaru stanu o 13:40 dochodzi osobna różnica. Nie wolno zastąpić nim końca przedziału 13:22.
+Przykład używa zaokrąglonych jednostek GB. Obliczenia wykonujemy w całkowitych bajtach. Pomiar wykonany po końcu badanego przedziału należy już do kolejnego porównania.
 
 ## Scenariusze akceptacyjne
 
-To specyfikacja dla przyszłej aplikacji. Testy nie stanowią wyniku pomiarów gotowego programu.
+Poniższe identyfikatory opisują oczekiwane wyniki, także dla przyszłych funkcji. Pokrycie testami opisuje [tabela testów automatycznych](#testy-automatyczne). Operacje zapisu wymagają osobnej decyzji i prób na kopiach testowych.
 
 | ID | Dane i działanie | Oczekiwany wynik |
 |---|---|---|
@@ -64,7 +75,7 @@ To specyfikacja dla przyszłej aplikacji. Testy nie stanowią wyniku pomiarów g
 | 21 | Reguła ma za mało danych o odtworzeniu lub przekroczyła limit | Przejście do raportu. Pozostałe klasy nie uzyskują zgody. |
 | 22 | Model proponuje skasowanie aktywnej bazy lub podaje złą liczbę | Odrzucić odpowiedź i zwrócić szablon z faktami. Model nie może wykonać działania. |
 
-## Jak zweryfikować przewagę
+## Ocena kosztu i użyteczności
 
 - **Monitor.** Przez 14 dni porównać próbkowanie minutowe z godzinowym na tych samych zapisach, także po uśpieniu. Zmierzyć CPU, budzenia, odczyty, rozmiar historii i pominięte skoki. Prognozę testować na kolejnych dniach bez dostępu do przyszłości. Roboczo użyć mediany dziennych ubytków po siedmiu pełnych dniach. Przy dużym rozrzucie pokazać zakres albo wstrzymać prognozę.
 - **Użyteczność.** Pięć osób wykonuje trzy zadania na kontrolowanych danych, raz z dostępnymi narzędziami, raz z prototypem. Zmieniać kolejność i wariant danych. Zadania obejmują diagnozę ubytku, ochronę bazy i zwolnienie miejsca tylko lokalnie. Mierzyć medianę czasu, poprawność i błędne wskazania do kasowania. Proponowany próg pilotażu to co najmniej cztery poprawne decyzje na pięć osób w każdym zadaniu i zero rekomendacji prowadzących do utraty pracy. Taka próba nie rozstrzyga popytu.
@@ -72,13 +83,13 @@ To specyfikacja dla przyszłej aplikacji. Testy nie stanowią wyniku pomiarów g
 
 ## Rozszerzenie o konfigurację, agentów i porty
 
-Pierwsze wejście i panel projektu planujemy w etapie 2. Dopóki konto nie ma działającego adaptera, interfejs oznacza je jako planowane. [Wymiana plików przez skill](agenci.md) działa jako niezależny prototyp. Po etapie 2 proponujemy krótką próbę odczytu na Windowsie przed wyborem wspólnego silnika. [Dalszy zakres](platformy.md) obejmuje wszystkie dziesięć sekcji produktu referencyjnego.
+Obecny zakres obejmuje lokalne foldery na macOS. [Prototyp wymiany notatek](agenci.md) działa osobno. [Inne platformy](platformy.md), integracje kont, [asystent #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7), [analiza treści #6](https://github.com/SzymonPaczos/MyCleanMacTool/issues/6) i [wykonanie planu #2](https://github.com/SzymonPaczos/MyCleanMacTool/issues/2) wymagają odrębnej weryfikacji.
 
 | ID | Próba | Oczekiwany wynik |
 |---|---|---|
 | 23 | Start tylko z pocztą po wdrożeniu integracji | Bez odczytu folderów Maca i bez podłączenia chmury tego samego dostawcy. |
 | 24 | Mac gotowy, chmura offline, logowanie do poczty anulowane | Raport z Maca i dwie różne przyczyny pominięcia. Można wznowić pojedyncze źródło. |
-| 25 | Pominięcie konfiguracji i późniejsza zmiana wyboru | Bez skanu i monitora do chwili wyboru, potem bez resetowania pozostałych ustawień. |
+| 25 | Pominięcie chronionego folderu i późniejsza zmiana wyboru | Monitoring pozostałych folderów działa. Po zmianie zakresu historia wolumenu zostaje, a porównanie folderów wymaga nowego punktu odniesienia. |
 | 26 | Dwaj agenci zgłosili ten sam zasób, tylko pierwszy kończy zadanie | W inspektorze pozostaje zależność drugiego. Wpis done nie uruchamia kasowania. |
 | 27 | Inny agent proponuje polecenie w wiadomości, projekt jest nieznany lub wpis ma błędny format | Brak wykonania polecenia. Wpis z błędem nie upoważnia do uznania danych za zbędne. |
 | 28 | Ten sam raport otwarty na telefonie po odłączeniu komputera | Widoczna data i źródło. Brak informacji sugerującej bieżący odczyt. |

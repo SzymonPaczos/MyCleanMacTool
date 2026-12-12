@@ -2,15 +2,17 @@
 
 [Start](../README.md) · [Pomiary](pomiary.md) · [Kryteria odbioru](plan.md)
 
-## Po czym użytkownik pozna wartość
+## Zakres bieżącej aplikacji
 
-Gdy przed kompilacją brakuje miejsca, użytkownik chce wiedzieć, czy może skończyć pracę, co zajęło dysk i co ryzykuje. Zamiast zaczynać sesję od wyboru narzędzia, otwiera ostatnią zmianę. Zobaczy też, które obszary pozostają niezbadane. Główną miarą jest czas od pytania do **poprawnej decyzji**. Uzasadnione pozostawienie pliku może być najlepszym wynikiem.
+MyCleanMacTool mierzy zajętość dysku i pokazuje, które katalogi zmieniły rozmiar. Przy pierwszym uruchomieniu otwiera **Dostępy**. Pomiary dysku i dostępnych folderów ruszają w tle. Dodatkowe zakresy można sprawdzić pojedynczo, pominąć albo włączyć później. Przejście do **Przeglądu** nie wymaga dodatkowych zgód. W **Archiwum zewnętrznym** można przygotować plan bez zmiany plików.
 
-Trzy moduły pozostają wspólne dla całego produktu. Dysk dostarcza inwentarz, monitor zachowuje zmiany, konta zdalne uzupełniają informacje o kopiach. Warstwa rozmowy korzysta z tych samych faktów, co interfejs. Wszystkie funkcje podstawowe działają bez modelu.
+## Kierunek rozwoju
 
-## Pierwsze otwarcie
+Poniższe scenariusze opisują projekt kolejnych funkcji. [Stan wdrożenia](tematy.md) i [testy](plan.md) są prowadzone osobno. Miarą użyteczności jest czas od zauważenia przyrostu do trafnej decyzji. Uzasadnione pozostawienie pliku może być najlepszym wynikiem.
 
-**Co chcesz sprawdzić?** To pierwsze pytanie, jeszcze przed skanowaniem. Pod nim cztery niezależne opcje wielokrotnego wyboru. Propozycja na Macu to zaznaczyć tylko komputer. Użytkownik może rozpocząć wyłącznie od chmury albo poczty.
+### Wybór źródeł
+
+Pytanie **„Co chcesz sprawdzić?”** jest dostępne w ustawieniach skanu. Obecnie można wskazać Maca i dysk zewnętrzny. Chmury i poczta są oznaczone jako planowane. Po dodaniu integracji użytkownik powinien móc wybrać każde źródło niezależnie.
 
 | Opcja | Objaśnienie w oknie | Co pojawia się po wybraniu |
 |---|---|---|
@@ -24,11 +26,11 @@ Trzy moduły pozostają wspólne dla całego produktu. Dysk dostarcza inwentarz,
 1. **Ustaw zakres.** Na jednym ekranie każda wybrana usługa ma stan „Gotowe”, „Wymaga połączenia”, „Brak dostępu”, „Offline” albo „Pominięte”. Uzasadnienie dostępu pojawia się tuż przed odpowiednim oknem systemowym. Anulowanie jednego połączenia nie kasuje innych wyborów.
 2. **Sprawdź gotowe źródła.** Podsumowanie podaje liczbę gotowych źródeł, pominięcia i informację „Pierwszy raport niczego nie usuwa”. Przy zerze gotowych źródeł oferujemy powrót lub pominięcie. Wyniki napływają oddzielnie. Pusty zakres, błąd i zero znalezionych pozycji mają inne komunikaty.
 3. **Zobacz, co warto zrobić.** W pierwszym raporcie każde źródło ma własny limit, czas odczytu, pokrycie i jedną sugerowaną czynność. Dla dysku bez historii widać jeden punkt. Przycisk „Zmień źródła” pozwala wrócić do wyboru bez resetowania aplikacji.
-4. **Opcjonalnie włącz obserwację lub dodaj agenta.** Oddzielne zgody na historię, pracę w tle i udostępnienie projektu. Wyłączenie historii zatrzymuje zapisy. Usunięcie historii wymaga osobnego działania. [Agenci](agenci.md) dostają wybrane informacje o projekcie. Dostęp do poczty i kont wymaga osobnej decyzji.
+4. **Dostosuj obserwację lub dodaj agenta.** Oddzielne zgody na historię, pracę w tle i udostępnienie projektu. Wyłączenie historii zatrzymuje zapisy. Usunięcie historii wymaga osobnego działania. [Agenci](agenci.md) dostają wybrane informacje o projekcie. Dostęp do poczty i kont wymaga osobnej decyzji.
 
 **Przykład przerwanego startu.** Wybrano Maca, iCloud i pocztę. Mac gotowy, iCloud offline, autoryzacja skrzynki anulowana. Przycisk „Sprawdź Maca” uruchamia jeden odczyt. Raport zachowuje dwa pozostałe wiersze z akcjami „Ponów” i „Połącz później”. Nie wyświetla „0 GB” dla żadnego z nich.
 
-## Okno i nawigacja
+## Docelowe okno i nawigacja
 
 Stały lewy pasek zawiera **Przegląd, Zmiany, Dysk, Konta, Agentów, Plan i Historię**. U dołu są Reguły i Ustawienia. Górna belka zachowuje wolumen lub konto, zakres czasu, stan pomiaru i wyszukiwarkę. Środek służy do porównywania wyników. Po prawej otwiera się inspektor zaznaczonej pozycji. W wąskim oknie szczegół zajmuje miejsce listy, a powrót zachowuje filtr, sortowanie i zaznaczenie. Menu na pasku macOS pokazuje tylko zapas, ostatnią istotną zmianę, stan obserwacji i pauzę.
 
