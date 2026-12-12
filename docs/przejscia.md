@@ -139,7 +139,7 @@ flowchart TD
 
 ## MyCleanMacTool 0.6.0 · Auto Care
 
-Model z kodu wersji 0.6.0. [Ekran wyniku](../Sources/MyCleanMacTool/RecoveryScreen.swift) otwiera [panel folderów](../Sources/MyCleanMacTool/AutoCareInspector.swift) dla jednej kategorii albo wszystkich kategorii razem. „Pokaż wszystkie” porządkuje zapisane foldery malejąco według rozmiaru. Skan zachowuje największe pozycje w każdej kategorii. Jeśli lista jest krótsza od pełnego zestawu, panel podaje obie liczby.
+Model z kodu wersji 0.6.0. W uruchomionej aplikacji zweryfikowano też otwarcie wspólnej listy, malejącą kolejność rozmiarów, szczegóły npm, powrót klawiszem Esc i ponowienie skanu z zachowaniem wcześniejszego wyniku. Przejście do Findera wynika z kodu. [Ekran wyniku](../Sources/MyCleanMacTool/RecoveryScreen.swift) otwiera [panel folderów](../Sources/MyCleanMacTool/AutoCareInspector.swift) dla jednej kategorii albo wszystkich kategorii razem. „Pokaż wszystkie” porządkuje zapisane foldery malejąco według rozmiaru. Skan zachowuje największe pozycje w każdej kategorii. Jeśli lista jest krótsza od pełnego zestawu, panel podaje obie liczby.
 
 Zamknięcie panelu przywraca widok wyniku. Kolejny skan pozostawia poprzedni szacunek na ekranie. [Zasady skanowania](../Sources/MyCleanMacTool/Monitor.swift) pozwalają dołączyć do trwającego zadania tak samo jak w wersji 0.5.0. Zestawienie dotyczy podglądu, bez usuwania plików.
 

@@ -169,10 +169,10 @@ struct RecoveryScreen: View {
           m.cancelRecovery()
         } label: {
           HStack(spacing: 8) {
-            ProgressView().controlSize(.small).tint(.white)
+            ProgressView().controlSize(.small).tint(.white).accessibilityHidden(true)
             Text("Anuluj")
           }
-        }.disabled(cancelled)
+        }.accessibilityLabel("Anuluj skan").disabled(cancelled)
       } else {
         Button(action: startScan) {
           Label(
