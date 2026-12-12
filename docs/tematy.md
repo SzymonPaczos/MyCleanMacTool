@@ -2,7 +2,7 @@
 
 [Uruchomienie i testy](../README.md) · [Zgłoszenia](https://github.com/SzymonPaczos/MyCleanMacTool/issues) · [Scenariusze testowe](plan.md)
 
-**Stan na 12 grudnia 2026 · wersja testowa 0.3.1.** Statusy poniżej opisują aplikację i prace projektowe. Każdy temat ma następny krok, od którego można wznowić pracę.
+**Stan na 12 grudnia 2026 · wersja testowa 0.3.2.** Statusy poniżej opisują aplikację i prace projektowe. Każdy temat ma następny krok, od którego można wznowić pracę.
 
 ## Decyzje
 
@@ -14,8 +14,8 @@
 
 | Temat | Co działa i jakie są ograniczenia | Następny krok |
 |---|---|---|
-| [Dostępy #3](https://github.com/SzymonPaczos/MyCleanMacTool/issues/3) | Aplikacja pokazuje status PhotoKit i wyniki ostatnich prób odczytu folderów. Obrazy i biblioteka Zdjęć mają osobne zgody. Odczyt folderu nadrzędnego nie gwarantuje dostępu do podfolderów. | Sprawdzić odmowę, cofnięcie zgody i powrót z ustawień macOS. Potwierdzić, że pominięte miejsca nie wywołują pytań podczas skanu w tle. |
-| Interfejs w Claude Design | Opus przygotował osobny lokalny prototyp HTML. Projektu w Claude Design nie udało się utworzyć. | Po uzyskaniu dostępu do tworzenia projektów zlecić interaktywny projekt w Claude Design. Porównać przebieg przyznawania dostępów z działającą aplikacją. |
+| [Dostępy #3](https://github.com/SzymonPaczos/MyCleanMacTool/issues/3) | [Wersja 0.3.2](https://github.com/SzymonPaczos/MyCleanMacTool/commit/6acbaab) prowadzi przez 14 zakresów, PhotoKit i dyski zewnętrzne. Odmowa lub zniknięcie folderu wstrzymuje próby jego odczytu. Brak pomiaru nie oznacza zwolnienia miejsca. Przeszły 23 testy Swift i 5 testów notatek, w tym symulacja odmowy i powrotu z ustawień. | Na koncie testowym macOS sprawdzić rzeczywiste pytania systemu, odmowę, cofnięcie zgody oraz jej przywrócenie po aktualizacji aplikacji. |
+| Interfejs w Claude Design | Utworzono projekt w Claude Design i zlecono Opusowi 5.5 klikalny prototyp. Wcześniejszy plik HTML to osobna koncepcja. | Zweryfikować scenariusz Pobranych, pominięcia i wznowienia. Porównać projekt z działającą aplikacją przed przeniesieniem zmian do SwiftUI. |
 | [Historia #4](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) i [diagnostyka #5](https://github.com/SzymonPaczos/MyCleanMacTool/issues/5) | Wykres dysku i porównania folderów obejmują m.in. Docker, npm i worktree Git. Kategorie mogą się pokrywać. Nie znamy procesu odpowiedzialnego za zapis. | Odtworzyć na danych testowych instalację zależności i kompilację. Sprawdzić [bilans](pomiary.md), również przy niepełnym skanie i zmianie zakresu. |
 | Time Machine | Widać daty migawek. Z samych dat nie da się ustalić wcześniejszej zajętości dysku. | Na testowych kopiach porównać rozmiary tego samego folderu. Oznaczyć źródło, wykluczenia i braki. Oddzielić te obserwacje od pomiarów dysku na żywo. |
 | [Plan archiwum #1](https://github.com/SzymonPaczos/MyCleanMacTool/issues/1) | Działa podgląd grupowania według rozszerzeń i eksport planu JSON. | Sprawdzić [scenariusze archiwum](archiwum.md) przy konflikcie nazw, plikach towarzyszących i odłączeniu dysku. |
