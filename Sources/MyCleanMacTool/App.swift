@@ -125,6 +125,12 @@ enum Page: String, CaseIterable {
   case diagnostics = "Diagnostyka"
   case access = "Dostępy"
   case settings = "Ustawienia"
+  // Group destinations by task while preserving direct access to every existing view.
+  static let sections: [(title: String, pages: [Page])] = [
+    ("Dysk", [.overview, .usage, .folders, .development]),
+    ("Narzędzia", [.archive, .startup]),
+    ("System", [.monitor, .diagnostics, .access, .settings]),
+  ]
   var icon: String {
     switch self {
     case .overview: "sparkles"
@@ -191,6 +197,8 @@ struct Shell: View {
   @State var hours = 24
   @State var setup = false
   @AppStorage("sidebarHidden") private var sidebarHidden = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.scenePhase) private var scenePhase
   @State private var selection: CareSelection?
   var body: some View {
     Group {
@@ -210,6 +218,11 @@ struct Shell: View {
             Divider()
             if page == .startup {
               StartupScreen(prefs: m.prefs)
+            } else if page == .overview && m.careStage == .scanning {
+              CareScanView(
+                folder: m.scanFolder, background: !m.recoveryScanning,
+                previous: m.snapshots.last?.recovery, stopping: m.stoppingScan,
+                cancel: m.cancelRecovery, reduceMotion: reduceMotion || scenePhase == .background)
             } else {
               content
             }
@@ -226,6 +239,9 @@ struct Shell: View {
       .container, edges: .top
     )
     .foregroundStyle(Color.ink).font(face()).tint(.actionTint).buttonStyle(Action())
+    .onChange(of: m.recoveryScanning) { _, scanning in
+      if scanning { selection = nil }
+    }
     .onChange(of: page) { old, _ in
       if old == .access { reviewed = true }
       selection = nil
@@ -296,27 +312,40 @@ struct Shell: View {
         .keyboardShortcut("s", modifiers: [.control, .command])
       Text(page.rawValue).font(face(14, .semibold))
       if page == .overview {
-        if let snap = m.snapshots.last, snap.recovery != nil {
+        if let snap = m.snapshots.last, snap.recovery != nil,
+          m.running == nil && m.recoveryError == nil || m.recoveryScanning
+        {
           Text(
-            "Skan · "
+            (m.recoveryScanning ? "Poprzedni skan · " : "Skan · ")
               + snap.sample.date.formatted(
                 .dateTime.day().month().hour().minute().locale(Locale(identifier: "pl_PL")))
           ).font(face(12.5))
             .foregroundStyle(CarePalette.secondary)
         }
         Spacer()
-        if m.running != nil && !m.recoveryScanning {
-          if m.running == .watch { Text("Skan w tle").font(.caption).foregroundStyle(.secondary) }
-          ProgressView().controlSize(.small)
-          Button("Anuluj") { m.cancel() }.buttonStyle(.plain)
-            .font(face(13)).help("Anuluj trwający skan")
+        if m.running != nil && m.careStage != .scanning {
+          if m.running == .watch {
+            Label(m.stoppingScan ? "Zatrzymywanie…" : "Skan w tle", systemImage: "folder")
+              .fixedSize()
+            if let folder = m.scanFolder {
+              Text(verbatim: folder).lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(.secondary)
+            }
+          } else {
+            ProgressView().controlSize(.small)
+          }
+          Button("Anuluj") {
+            if m.running == .watch { m.cancelRecovery() } else { m.cancel() }
+          }.buttonStyle(.plain)
+            .foregroundStyle(Color.actionTint).fixedSize().disabled(m.stoppingScan)
+            .help("Anuluj trwający skan")
+        } else {
+          Label("Tylko odczyt", systemImage: "checkmark.shield")
+            .font(face(11, .medium)).foregroundStyle(Color.adaptive(0x047857, 0x80E7C3))
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Color.adaptive(0xD1FAE5, 0x113B34), in: Capsule())
+            .help("Skan nie zmienia plików.")
         }
-        Label("Bez usuwania", systemImage: "checkmark.shield")
-          .font(face(12)).foregroundStyle(CarePalette.secondary)
-          .padding(.horizontal, 11).padding(.vertical, 5)
-          .background(CarePalette.pill, in: Capsule())
-          .overlay(Capsule().strokeBorder(CarePalette.line))
-          .help("Skan nie zmienia plików.")
       } else if page == .startup {
         Text("LaunchAgents i LaunchDaemons").foregroundStyle(.secondary).font(.callout)
         Spacer()
@@ -329,9 +358,10 @@ struct Shell: View {
             page = m.paths.isEmpty ? .settings : .overview
             if !m.paths.isEmpty { m.scanForRecovery() }
           } label: {
-            Label("Skanuj Maca", systemImage: "arrow.clockwise")
+            Label(
+              m.running == .watch ? "Pokaż skan" : "Skanuj Maca", systemImage: "arrow.clockwise")
           }.buttonStyle(Action(prominent: true))
-            .disabled(m.running == .archive || m.running == .browse)
+            .disabled(m.stoppingScan || m.running == .archive || m.running == .browse)
         }
       }
     }.padding(.leading, sidebarHidden ? 94 : 22).padding(.trailing, 28).frame(height: 52)
@@ -344,9 +374,18 @@ struct Shell: View {
       if m.running != nil {
         Divider().frame(height: 12)
         ProgressView().controlSize(.small)
-        Text(m.running == .watch ? "Skanowanie folderów w tle" : m.progress)
-          .lineLimit(1).truncationMode(.middle).help(m.progress)
-        Button("Anuluj") { m.cancel() }.buttonStyle(.plain).foregroundStyle(Color.actionTint)
+        if m.running == .watch {
+          Text(
+            verbatim: m.stoppingScan
+              ? "Zatrzymywanie…" : "Skan w tle · " + (m.scanFolder ?? "Rozpoczynam odczyt…")
+          )
+          .lineLimit(1).truncationMode(.middle)
+        } else {
+          Text(m.progress).lineLimit(1).truncationMode(.middle).help(m.progress)
+        }
+        Button("Anuluj") {
+          if m.running == .watch { m.cancelRecovery() } else { m.cancel() }
+        }.buttonStyle(.plain).foregroundStyle(Color.actionTint).disabled(m.stoppingScan).fixedSize()
       }
       Spacer()
       if let s = m.live {
@@ -363,27 +402,64 @@ struct Shell: View {
   private var sidebar: some View {
     VStack(alignment: .leading, spacing: 2) {
       HStack(spacing: 10) {
-        Image(systemName: "desktopcomputer").foregroundStyle(.white)
-          .frame(width: 28, height: 28).background(
-            Color(0x424045), in: RoundedRectangle(cornerRadius: 7))
-        Text("MyCleanMacTool").font(face(14, .semibold)).tracking(-0.2)
-      }.padding(.horizontal, 8).padding(.bottom, 20)
+        Image(systemName: "sparkle").font(.system(size: 16, weight: .medium)).foregroundStyle(
+          .white
+        )
+        .frame(width: 28, height: 28).background(
+          Color(0x2563EB), in: RoundedRectangle(cornerRadius: 8)
+        ).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 1) {
+          Text("MyCleanMacTool").font(face(13, .bold)).tracking(-0.3)
+          Text("macOS " + String(ProcessInfo.processInfo.operatingSystemVersion.majorVersion))
+            .font(face(11)).foregroundStyle(CarePalette.secondary)
+        }
+      }.padding(.horizontal, 8).padding(.bottom, 15)
       ScrollView {
-        VStack(spacing: 2) {
-          ForEach(Page.allCases, id: \.self) { item in
-            if item == .monitor { Divider().padding(.horizontal, 8).padding(.vertical, 10) }
-            NavigationItem(item: item, page: $page)
+        VStack(alignment: .leading, spacing: 2) {
+          ForEach(Page.sections, id: \.title) { section in
+            Text(section.title).font(face(10, .semibold)).tracking(0.6).textCase(.uppercase)
+              .foregroundStyle(CarePalette.secondary).padding(.horizontal, 10)
+              .padding(.top, section.pages.first == .overview ? 0 : 10).padding(.bottom, 2)
+              .accessibilityAddTraits(.isHeader)
+            ForEach(section.pages, id: \.self) { item in
+              NavigationItem(item: item, page: $page)
+            }
           }
         }.padding(.horizontal, 2)
       }.scrollBounceBehavior(.basedOnSize)
       Spacer(minLength: 4)
-      Divider()
-      HStack(spacing: 8) {
-        Circle().fill(Color.adaptive(0x198859, 0x34D399)).frame(width: 7, height: 7)
-        Text("Tylko odczyt").font(face(12)).foregroundStyle(CarePalette.secondary)
-      }.padding(.top, 10).padding(.horizontal, 10)
-    }.padding(.horizontal, 12).padding(.top, 52).padding(.bottom, 18)
-      .frame(width: 236).background(Color.adaptive(0xF5F3F8, 0x070407))
+      if let sample = m.live {
+        Divider()
+        Button {
+          page = .usage
+        } label: {
+          VStack(spacing: 6) {
+            HStack {
+              Text(
+                "Dysk · " + sample.percent.formatted(.number.precision(.fractionLength(0))) + "%"
+              )
+              .font(face(11, .semibold))
+              Spacer()
+              Text("Wolne " + bytes(sample.free)).font(face(11)).monospacedDigit()
+                .foregroundStyle(CarePalette.secondary)
+            }
+            GeometryReader { geo in
+              Capsule().fill(CarePalette.line)
+                .overlay(alignment: .leading) {
+                  Capsule().fill(CarePalette.blue)
+                    .frame(width: geo.size.width * min(1, max(0, sample.percent / 100)))
+                }
+            }.frame(height: 5)
+          }.contentShape(Rectangle())
+        }.buttonStyle(.plain).padding(.top, 10).padding(.horizontal, 10)
+          .accessibilityLabel("Zajętość dysku")
+          .accessibilityValue(
+            "\(Int(sample.percent.rounded())) procent, wolne \(bytes(sample.free))"
+          )
+          .help("Pokaż zmiany zajętości dysku · " + stamp(sample))
+      }
+    }.padding(.horizontal, 12).padding(.top, 46).padding(.bottom, 18)
+      .frame(width: 224).background(CarePalette.sidebar)
   }
 }
 
@@ -399,23 +475,22 @@ private struct NavigationItem: View {
       page = item
     } label: {
       HStack(spacing: 10) {
-        Image(systemName: item.icon).font(.system(size: 15)).frame(width: 17)
-          .foregroundStyle(active ? CarePalette.violet : CarePalette.secondary)
-        Text(item.rawValue).font(face(13.5, active ? .medium : .regular))
+        Image(systemName: item.icon).font(.system(size: 16)).frame(width: 16)
+        Text(item.rawValue).font(face(13, .medium))
         Spacer()
-        if active {
-          Circle().fill(CarePalette.glow).frame(width: 6, height: 6)
-            .shadow(color: CarePalette.glow.opacity(0.7), radius: 4)
-        }
-      }.foregroundStyle(active || hovered ? CarePalette.ink : CarePalette.secondary)
-        .padding(.horizontal, 10).frame(height: 37)
-        .background(
-          active ? Color.adaptive(0xEAE2F7, 0x211C24) : (hovered ? CarePalette.hover : .clear),
-          in: shape
-        )
-        .overlay(shape.strokeBorder(active ? Color.adaptive(0xDFD4F1, 0x2F2834) : .clear))
-        .contentShape(Rectangle())
+
+      }.foregroundStyle(
+        active ? CarePalette.blue : (hovered ? CarePalette.ink : CarePalette.secondary)
+      )
+      .padding(.horizontal, 10).frame(height: 34)
+      .background(
+        active ? Color.adaptive(0xFFFFFF, 0x292E41) : (hovered ? CarePalette.hover : .clear),
+        in: shape
+      )
+      .shadow(color: .black.opacity(active ? 0.05 : 0), radius: 1.5, y: 1)
+      .contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+      .keyboardShortcut(item == .settings ? KeyboardShortcut(",", modifiers: .command) : nil)
       .onHover { hovered = $0 }
   }
 }

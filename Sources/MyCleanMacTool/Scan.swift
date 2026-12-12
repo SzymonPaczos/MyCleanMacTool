@@ -72,6 +72,7 @@ enum Scanner {
   // Physical traversal with no change to the process working directory.
   static func scan(
     _ path: String, archive: Bool = false, development: Bool = false, scope: AccessScope? = nil,
+    folder: ((String) -> Void)? = nil,
     progress: (Int) -> Void = { _ in }
   ) throws -> (Report, Archive?) {
     func failure(_ status: ReadStatus, _ reason: String) throws -> (Report, Archive?) {
@@ -142,6 +143,13 @@ enum Scanner {
     defer { fts_close(stream) }
     var n = 0
     var top = ""
+    // Keep only names of directories we actually enter. A skipped directory also emits FTS_DP.
+    var ancestors = [String]()
+    func leaveFolder(_ depth: Int) {
+      guard let folder, depth >= 0, depth < ancestors.count else { return }
+      ancestors.removeSubrange(depth...)
+      if let parent = ancestors.last { folder(parent) }
+    }
     func skip(_ reason: String) {
       report.skipped += 1
       if report.errors.count < 8 { report.errors.append(reason) }
@@ -166,6 +174,7 @@ enum Scanner {
         if strcasecmp(name, ".git") == 0 { recovery?.markRepository(depth) }
       }
       if kind == FTS_DP {
+        leaveFolder(depth)
         if development {
           projects.leave(depth, path: node.fts_path, bytes: report.bytes, files: report.files)
           recovery?.leave(depth, path: node.fts_path)
@@ -173,6 +182,7 @@ enum Scanner {
         continue
       }
       if [FTS_DNR, FTS_ERR, FTS_NS, FTS_DC].contains(kind) {
+        leaveFolder(depth)
         let status = ReadStatus.error(node.fts_errno)
         let reason =
           String(cString: node.fts_path) + " • " + String(cString: strerror(node.fts_errno))
@@ -192,28 +202,37 @@ enum Scanner {
       }
       if node.fts_level == 1 { top = String(cString: node.fts_path) }
       let name = node.fts_path.advanced(by: Int(node.fts_pathlen) - Int(node.fts_namelen))
-      if development && kind == FTS_D {
+      let outside = info.st_dev != root.st_dev || info.st_flags & UInt32(SF_DATALESS) != 0
+      if kind == FTS_D, development || scope != nil || folder != nil {
         let directory = String(cString: name)
-        projects.enter(depth, name: directory, bytes: report.bytes, files: report.files)
-        recovery?.enter(depth, name: directory, path: node.fts_path)
-      }
-      if let scope, kind == FTS_D {
-        let package = AccessScope.mediaPackage(String(cString: name))
-        let candidate = depth <= scopeDepth ? String(cString: node.fts_path) : nil
-        let area = candidate.flatMap(scope.excluded)
-        if package != nil || area != nil {
-          fts_set(stream, ptr, FTS_SKIP)
-          let label = area?.rawValue ?? package ?? "Multimedia"
-          if excluded.insert(label).inserted {
-            skip("Poza zakresem • " + (area?.title ?? label) + " • zobacz Dostępy")
+        if development {
+          projects.enter(depth, name: directory, bytes: report.bytes, files: report.files)
+          recovery?.enter(depth, name: directory, path: node.fts_path)
+        }
+        if let scope {
+          let package = AccessScope.mediaPackage(directory)
+          let candidate = depth <= scopeDepth ? String(cString: node.fts_path) : nil
+          let area = candidate.flatMap(scope.excluded)
+          if package != nil || area != nil {
+            fts_set(stream, ptr, FTS_SKIP)
+            let label = area?.rawValue ?? package ?? "Multimedia"
+            if excluded.insert(label).inserted {
+              skip("Poza zakresem • " + (area?.title ?? label) + " • zobacz Dostępy")
+            }
+            continue
           }
-          continue
+          if let candidate, !pending.isEmpty {
+            pending.removeValue(forKey: AccessScope.normalized(candidate))
+          }
         }
-        if let candidate, !pending.isEmpty {
-          pending.removeValue(forKey: AccessScope.normalized(candidate))
+        if let folder, !outside, !archive {
+          let home = depth == 0 && scope.map { AccessScope.normalized($0.home) == origin } == true
+          let current = home ? "Katalog domowy" : directory
+          ancestors.append(current)
+          folder(current)
         }
       }
-      if info.st_dev != root.st_dev || info.st_flags & UInt32(SF_DATALESS) != 0 {
+      if outside {
         if kind == FTS_D { fts_set(stream, ptr, FTS_SKIP) }
         skip("Inny wolumen lub dane zdalne • " + String(cString: node.fts_path))
         continue

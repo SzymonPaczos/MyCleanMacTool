@@ -1,7 +1,53 @@
 import AppKit
 import SwiftUI
+import os
 
 enum Job { case watch, browse, archive }
+
+// Directory visits can arrive in bursts. Buffer only the newest name so a large flat
+// folder stays visible even when there are no subsequent directory events.
+struct ScanActivity: Sendable {
+  private let pending = OSAllocatedUnfairLock(initialState: String?.none)
+  private let feed = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+
+  func visit(_ name: String) {
+    // One wakeup per display interval, regardless of how many folders we visit in between.
+    let notify = pending.withLock { current in
+      defer { current = name }
+      return current == nil
+    }
+    if notify { feed.continuation.yield(()) }
+  }
+  func finish() { feed.continuation.finish() }
+
+  @MainActor
+  func display(_ update: (String) -> Void) async {
+    var previous: String?
+    for await _ in feed.stream {
+      guard !Task.isCancelled else { return }
+      let name = pending.withLock { current in
+        defer { current = nil }
+        return current
+      }
+      guard let name else { continue }
+      let label = Self.label(name)
+      if label != previous {
+        update(label)
+        previous = label
+      }
+      do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+    }
+  }
+
+  static func label(_ name: String) -> String {
+    guard let last = name.split(separator: "/").last else { return "Katalog główny" }
+    let separators = CharacterSet.controlCharacters.union(.whitespacesAndNewlines)
+    let words = last.components(separatedBy: separators).filter { !$0.isEmpty }
+    let clean = words.joined(separator: " ")
+    guard !clean.isEmpty else { return "Folder" }
+    return clean.count > 60 ? String(clean.prefix(59)) + "…" : clean
+  }
+}
 
 // A custom root may have no corresponding permission row. A failed automatic
 // read must not be retried on each tick, even when other roots are healthy.
@@ -44,6 +90,8 @@ final class Monitor: ObservableObject {
   @Published var paths = [String]()
   @Published var running: Job?
   @Published var progress = ""
+  @Published private(set) var scanFolder: String?
+  var stoppingScan: Bool { running != nil && scanID == nil }
   @Published private(set) var recoveryScanning = false
   @Published private(set) var recoveryError: String?
   @Published var message: String?
@@ -214,7 +262,9 @@ final class Monitor: ObservableObject {
   }
 
   func cancelRecovery() {
-    if running == .watch && recoveryScanning { cancel() }
+    guard running == .watch, !stoppingScan else { return }
+    cancel()
+    if !recoveryScanning { recoveryError = "Anulowano skan." }
   }
 
   func scan(_ job: Job, roots: [String], automatic: Bool = false) {
@@ -228,6 +278,15 @@ final class Monitor: ObservableObject {
     let scope = job == .watch ? access.scope : nil
     let started = Date()
     let previousFailures = failures
+    let activity = job == .watch ? ScanActivity() : nil
+    let display = activity.map { activity in
+      Task { @MainActor [weak self] in
+        await activity.display { name in
+          guard let self, self.scanID == id else { return }
+          self.scanFolder = name
+        }
+      }
+    }
     let task = Task.detached(priority: .utility) {
       [weak self] () throws -> ([Report], ArchiveSelection?) in
       var reports = [Report]()
@@ -249,7 +308,7 @@ final class Monitor: ObservableObject {
         do {
           let result = try Scanner.scan(
             path, archive: job == .archive, development: job == .watch, scope: scope,
-            progress: progress)
+            folder: activity?.visit, progress: progress)
           reports.append(result.0)
           plan = result.1
         } catch {
@@ -266,6 +325,9 @@ final class Monitor: ObservableObject {
     Task {
       defer {
         scanID = nil
+        display?.cancel()
+        activity?.finish()
+        scanFolder = nil
         if recoveryScanning { recoveryScanning = false }
         running = nil
         progress = ""
@@ -322,6 +384,7 @@ final class Monitor: ObservableObject {
     guard let worker, scanID != nil else { return }
     // Reject queued progress and results even if the worker has already finished.
     scanID = nil
+    scanFolder = nil
     worker.cancel()
     if recoveryScanning { recoveryError = "Anulowano skan." }
     progress = "Zatrzymywanie…"

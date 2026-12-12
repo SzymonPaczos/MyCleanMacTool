@@ -1,89 +1,168 @@
 import SwiftUI
 
-struct AutoCareGraphic: View {
-  let result: RecoveryEstimate?
+enum CareStage: Equatable {
+  case start, scanning, result
 
-  private var ringColors: [Color] {
-    [
-      CarePalette.glow, Color.adaptive(0xD18B09, 0xEAB308), Color(0xBF7FFF),
-      Color(0xEF80BB), Color(0x7B76E2), Color(0xFFAD6C), Color(0xCB67E4), Color(0x799AE8),
-    ]
+  init(watching: Bool, requested: Bool, hasResult: Bool) {
+    // Background refreshes must not interrupt someone reading an existing estimate.
+    if watching && (requested || !hasResult) {
+      self = .scanning
+    } else {
+      self = hasResult ? .result : .start
+    }
+  }
+}
+
+extension Monitor {
+  var careStage: CareStage {
+    CareStage(
+      watching: running == .watch, requested: recoveryScanning,
+      hasResult: snapshots.last?.recovery != nil)
+  }
+}
+
+struct CareScanView: View {
+  let folder: String?
+  let background: Bool
+  let previous: RecoveryEstimate?
+  let stopping: Bool
+  let cancel: () -> Void
+  let reduceMotion: Bool
+
+  private var heading: String {
+    if stopping { return "Zatrzymuję skan…" }
+    return background ? "Skanuję w tle…" : "Skanuję Twojego Maca…"
   }
 
   var body: some View {
-    ZStack {
-      swirl.mask(
-        LinearGradient(
-          stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)],
-          startPoint: .leading, endPoint: .trailing))
-      ZStack {
-        Circle().stroke(CarePalette.secondary.opacity(0.18), lineWidth: 9)
-        if let result {
-          segments(result).padding(-5)
-          VStack(spacing: 2) {
-            let count = result.groups.count
-            Text("\(count)").font(face(20, .semibold)).tracking(-0.5)
-            Text(count == 1 ? "kategoria" : (2...4).contains(count) ? "kategorie" : "kategorii")
-              .font(face(11)).foregroundStyle(CarePalette.secondary)
-          }
-        } else {
-          Image(systemName: "sparkles").font(.system(size: 30)).foregroundStyle(CarePalette.glow)
+    VStack(spacing: 0) {
+      Spacer(minLength: 0)
+      let moving = !reduceMotion && !stopping
+      ScanEmblem(moving: moving)
+        .frame(width: 112, height: 112).padding(.bottom, 24)
+      Text(heading).font(face(24, .bold)).tracking(-0.6)
+        .accessibilityAddTraits(.isHeader)
+      Text("Sprawdzam, ile miejsca możesz odzyskać w pamięci podręcznej i plikach kompilacji.")
+        .font(face(14)).lineSpacing(4).foregroundStyle(CarePalette.secondary)
+        .multilineTextAlignment(.center).frame(maxWidth: 400).fixedSize(
+          horizontal: false, vertical: true
+        )
+        .padding(.top, 8).padding(.bottom, 28)
+      ScanSweep(moving: moving).frame(width: 380, height: 6).padding(.bottom, 18)
+      directory
+      Group {
+        if let previous {
+          Text(
+            "Poprzedni szacunek · " + bytes(previous.bytes)
+              + (previous.partial ? " · Wynik częściowy" : "")
+          )
+          .font(face(13, .medium)).monospacedDigit()
         }
-      }.frame(width: 119, height: 119)
+      }.foregroundStyle(CarePalette.secondary).padding(.top, 20)
+      Spacer(minLength: 12)
+      Divider()
+      HStack {
+        Text("Możesz przejść do innej zakładki.").font(face(12))
+          .foregroundStyle(CarePalette.secondary)
+        Spacer()
+        Button("Anuluj", action: cancel)
+          .buttonStyle(CancelScanStyle()).keyboardShortcut(.cancelAction)
+          .accessibilityLabel("Anuluj skan").help("Anuluj skan (Esc)").disabled(stopping)
+      }.padding(.top, 18)
     }
+    .foregroundStyle(CarePalette.ink)
+    .padding(.horizontal, 44).padding(.top, 32).padding(.bottom, 28)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
-  private func segments(_ result: RecoveryEstimate) -> some View {
-    Canvas { context, size in
-      guard result.bytes > 0 else { return }
-      let colors = ringColors
-      let center = CGPoint(x: size.width / 2, y: size.height / 2)
-      let radius = size.width / 2 - 5
-      var start = -90.0
-      for (index, group) in result.groups.enumerated() {
-        let arc = 360 * Double(group.bytes) / Double(result.bytes)
-        let inset = result.groups.count == 1 ? 0 : min(2, arc / 8)
-        var path = Path()
-        path.addArc(
-          center: center, radius: radius, startAngle: .degrees(start + inset),
-          endAngle: .degrees(start + arc - inset), clockwise: false)
-        context.stroke(path, with: .color(colors[index % colors.count]), lineWidth: 9)
-        start += arc
+  private var directory: some View {
+    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+    return HStack(spacing: 10) {
+      Image(systemName: "folder").font(.system(size: 16)).foregroundStyle(CarePalette.blue)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text("Przeglądany katalog").textCase(.uppercase).tracking(0.4)
+          .font(face(10, .semibold)).foregroundStyle(CarePalette.secondary)
+        Text(verbatim: stopping ? "Zatrzymywanie…" : folder ?? "Rozpoczynam odczyt…")
+          .font(face(13, .medium)).lineLimit(1).truncationMode(.middle)
+          .frame(maxWidth: .infinity, alignment: .leading)
       }
-    }.shadow(color: CarePalette.glow.opacity(0.55), radius: 9)
+    }.padding(.horizontal, 14).frame(width: 420, height: 54)
+      .background(CarePalette.sidebar, in: shape)
+      .overlay(shape.strokeBorder(CarePalette.line))
+      .accessibilityElement(children: .combine)
   }
+}
 
-  // Draw the light ribbons locally so that the scan never depends on a network image.
-  private var swirl: some View {
-    Canvas { context, size in
-      let color = CarePalette.glow
-      let center = CGPoint(x: size.width * 0.54, y: size.height / 2)
-      context.fill(
-        Path(CGRect(origin: .zero, size: size)),
-        with: .radialGradient(
-          Gradient(colors: [color.opacity(0.1), color.opacity(0.26), .clear]),
-          center: center, startRadius: 40, endRadius: size.width * 0.7))
-      context.translateBy(x: size.width / 2, y: size.height / 2)
-      context.rotate(by: .degrees(-28))
-      for side in [1.0, -1.0] {
-        for step in 0..<42 {
-          let t = Double(step) / 41
-          var path = Path()
-          path.move(to: CGPoint(x: side * -360, y: side * (40 - 160 * t)))
-          path.addCurve(
-            to: CGPoint(x: side * 115, y: side * (26 - 30 * t)),
-            control1: CGPoint(x: -105 * side, y: side * (268 - 52 * t)),
-            control2: CGPoint(x: side * (112 + 80 * t), y: side * (63 + 95 * t)))
-          let hue = side > 0 ? Color(0xB745D4) : Color(0x9256FF)
-          if step == 20 {
-            context.drawLayer { layer in
-              layer.addFilter(.blur(radius: 16))
-              layer.stroke(path, with: .color(hue.opacity(0.45)), lineWidth: 24)
-            }
+private struct CancelScanStyle: ButtonStyle {
+  @State private var hovered = false
+  @Environment(\.isEnabled) private var enabled
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.font(face(14, .medium)).padding(.horizontal, 22).frame(height: 38)
+      .foregroundStyle(hovered ? Color.adaptive(0xB42222, 0xFF928D) : CarePalette.secondary)
+      .background(hovered ? Color.red.opacity(0.05) : Color.clear, in: Capsule())
+      .overlay(
+        Capsule(style: .circular).strokeBorder(hovered ? Color.red.opacity(0.4) : CarePalette.line)
+      )
+      .opacity(!enabled || configuration.isPressed ? 0.6 : 1)
+      .contentShape(Capsule()).onHover { hovered = $0 }
+  }
+}
+
+// Only the two decorative layers tick. Filesystem activity and folder labels
+// are driven by the scanner, independent of the animation clock.
+private struct ScanEmblem: View {
+  let moving: Bool
+  var body: some View {
+    ZStack {
+      TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { context in
+        let t = moving ? context.date.timeIntervalSinceReferenceDate : 0
+        ZStack {
+          ForEach(0..<2, id: \.self) { i in
+            let phase = (t / 2.4 + Double(i) / 2).truncatingRemainder(dividingBy: 1)
+            let remaining = pow(1 - phase, 3)
+            Circle().strokeBorder(CarePalette.blue.opacity(0.22), lineWidth: 1.5)
+              .scaleEffect(moving ? 1.24 - 0.48 * remaining : 1)
+              .opacity(moving ? 0.75 * remaining : 0)
           }
-          context.stroke(path, with: .color(hue.opacity(0.08 + 0.16 * sin(.pi * t))), lineWidth: 1)
+          Circle().strokeBorder(CarePalette.tile, lineWidth: 2)
+            .overlay {
+              Circle().trim(from: 0, to: 0.5)
+                .stroke(
+                  AngularGradient(
+                    colors: [CarePalette.blue, CarePalette.blue.opacity(0.35), .clear],
+                    center: .center, startAngle: .zero, endAngle: .degrees(180)), lineWidth: 2
+                )
+                .padding(1).rotationEffect(
+                  .degrees(360 * (t / 1.35).truncatingRemainder(dividingBy: 1) - 135))
+            }.padding(10)
         }
       }
-    }.drawingGroup()
+      Image(systemName: "magnifyingglass").font(.system(size: 28, weight: .medium))
+        .foregroundStyle(CarePalette.blue).frame(width: 64, height: 64)
+        .background(CarePalette.tile, in: RoundedRectangle(cornerRadius: 18))
+        .shadow(color: CarePalette.blue.opacity(0.08), radius: 10, y: 6)
+    }.accessibilityHidden(true)
+  }
+}
+
+private struct ScanSweep: View {
+  let moving: Bool
+  var body: some View {
+    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { context in
+      let phase = (context.date.timeIntervalSinceReferenceDate / 1.5).truncatingRemainder(
+        dividingBy: 1)
+      let position = (1 - cos(.pi * phase)) / 2
+      GeometryReader { geo in
+        if moving {
+          let width = geo.size.width * (0.34 + 0.10 * sin(.pi * position))
+          Capsule().fill(CarePalette.blue).frame(width: width)
+            .offset(x: (geo.size.width + width) * position - width)
+        } else {
+          // A static, centred accent avoids implying a completed fraction.
+          Capsule().fill(CarePalette.blue.opacity(0.65)).padding(.horizontal, geo.size.width * 0.25)
+        }
+      }.background(CarePalette.line).clipShape(Capsule())
+    }.accessibilityHidden(true)
   }
 }

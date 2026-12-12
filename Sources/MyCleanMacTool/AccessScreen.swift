@@ -150,7 +150,7 @@ struct AccessScreen: View {
         Button(m.running == .watch ? "Pokaż trwający skan" : "Skanuj Maca") {
           page = m.paths.isEmpty ? .settings : .overview
           if !m.paths.isEmpty { m.scanForRecovery() }
-        }.disabled(busy || m.running == .archive || m.running == .browse)
+        }.disabled(busy || m.stoppingScan || m.running == .archive || m.running == .browse)
           .buttonStyle(Action(prominent: true))
           .fixedSize()
       }
