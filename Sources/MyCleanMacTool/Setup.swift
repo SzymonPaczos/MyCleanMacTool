@@ -161,7 +161,7 @@ struct Preferences: View {
   var body: some View {
     HStack(spacing: 16) {
       Heading(
-        "Ustawienia skanu",
+        "Ustawienia",
         m.running == nil
           ? "Zmiany zapisują się na tym Macu."
           : "Foldery i źródła możesz zmienić po zakończeniu skanu.")
@@ -169,6 +169,26 @@ struct Preferences: View {
         .buttonStyle(Action(prominent: true)).fixedSize().disabled(m.running != nil)
     }
     Roots(selected: Binding(get: { m.paths }, set: m.updateRoots)).disabled(m.running != nil)
+    Panel("Tryb deweloperski", "checkmark.shield") {
+      HStack(spacing: 16) {
+        Text("Ocena przed zmianą plików").font(face(14, .semibold))
+        Spacer()
+        Picker(
+          "Ocena przed zmianą plików",
+          selection: Binding(get: { m.cleanupReviewer }, set: m.setCleanupReviewer)
+        ) {
+          ForEach(CleanupReviewer.allCases) { provider in
+            Text(provider.title).tag(provider)
+          }
+        }.pickerStyle(.segmented).labelsHidden().frame(width: 290)
+          .disabled(m.cleanupSheet != nil || m.cleanup.busy)
+      }
+      Text(
+        m.cleanupReviewer == .off
+          ? "Wybierz asystenta, aby wymagać jego oceny przed przeniesieniem plików npm do Kosza i przywracaniem."
+          : "Przed przeniesieniem do Kosza lub przywróceniem plików npm poprosisz o ocenę planu. Bez zgody modelu operacja się zatrzyma. Ostatnie słowo należy do Ciebie."
+      ).small()
+    }
     Panel("Harmonogram", "clock") {
       Toggle(isOn: Binding(get: { m.recording }, set: m.setRecording)) {
         Text("Monitoruj zajętość dysku co minutę").font(face(14, .semibold))

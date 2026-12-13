@@ -31,6 +31,7 @@ final class NPMCleanupTests: XCTestCase {
   }
 
   @MainActor private func monitor(
+    sendReview: NPMCleanup.SendReview? = nil,
     measure: @escaping @Sendable () throws -> Sample = {
       Sample(time: 1, disk: "fixture", total: 100, free: 20, important: nil)
     }
@@ -42,7 +43,7 @@ final class NPMCleanupTests: XCTestCase {
         try FileManager.default.moveItem(at: source, to: destination)
         return destination
       })
-    let cleanup = NPMCleanup(home: home, trash: manager, measure: measure)
+    let cleanup = NPMCleanup(home: home, trash: manager, sendReview: sendReview, measure: measure)
     let model = Monitor(
       previewPreferences: UserDefaults(suiteName: suite)!, home: home.path, cleanup: cleanup)
     model.paths = [home.path]
@@ -119,10 +120,10 @@ final class NPMCleanupTests: XCTestCase {
 
   @MainActor func testNoMeasurementAndChangedVolumeBlockAction() async throws {
     for missing in [true, false] {
-      let model = monitor {
+      let model = monitor(measure: {
         if missing { throw Problem("Brak pomiaru") }
         return Sample(time: 2, disk: "other", total: 100, free: 37, important: nil)
-      }
+      })
       model.live = Sample(time: 1, disk: "fixture", total: 100, free: 20, important: nil)
       let cleanup = model.cleanup
       cleanup.prepare(model, historyOnly: false)
@@ -133,6 +134,183 @@ final class NPMCleanupTests: XCTestCase {
       XCTAssertTrue(cleanup.receipts.isEmpty)
       XCTAssertEqual(try NPMCache.inventory(home: home).count, 3)
     }
+  }
+
+  @MainActor private func reviewModel(
+    _ reviewer: CleanupReviewer = .codex, send: @escaping NPMCleanup.SendReview
+  ) async throws -> Monitor {
+    let model = monitor(sendReview: send)
+    model.cleanupSheet = nil
+    model.setCleanupReviewer(reviewer)
+    model.cleanupSheet = .files
+    model.cleanup.prepare(model, historyOnly: false)
+    try await waitForResult(model)
+    return model
+  }
+
+  @MainActor private func waitForReview(_ cleanup: NPMCleanup) async throws {
+    for _ in 0..<600 where cleanup.reviewStatus == .waiting {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    XCTAssertNotEqual(cleanup.reviewStatus, .waiting)
+  }
+
+  @MainActor func testDeveloperModePersistsAndCannotBeDisabledInPanel() async throws {
+    XCTAssertEqual(monitor().cleanupReviewer, .off)
+    let model = try await reviewModel(.claude) { _, _ in
+      XCTFail("No background review")
+      return "ALLOW CACHE"
+    }
+    model.setCleanupReviewer(.off)
+    XCTAssertEqual(model.cleanupReviewer, .claude)
+    let next = monitor()
+    XCTAssertEqual(next.cleanupReviewer, .claude)
+    next.cleanupSheet = nil
+    next.setCleanupReviewer(.off)
+    XCTAssertEqual(monitor().cleanupReviewer, .off)
+  }
+
+  @MainActor func testSeparateExplicitReviewForEachDirectionAndConfirmation() async throws {
+    let model = try await reviewModel(.claude) { reviewer, prompt in
+      XCTAssertEqual(reviewer, .claude)
+      XCTAssertFalse(prompt.contains("/"))
+      return prompt.contains("ALLOW RESTORE") ? "ALLOW RESTORE" : "ALLOW CACHE"
+    }
+    let cleanup = model.cleanup
+    let selected = Array(cleanup.files.prefix(1))
+    cleanup.move(selected, model: model)
+    XCTAssertNotNil(cleanup.error)
+    XCTAssertTrue(cleanup.receipts.isEmpty)
+    cleanup.askForReview(.move(selected), model: model)
+    try await waitForReview(cleanup)
+    guard case .accepted = cleanup.reviewStatus else { return XCTFail("Expected approval") }
+    XCTAssertEqual(try NPMCache.inventory(home: home).count, 3)
+    cleanup.move(selected, model: model)
+    try await waitForResult(model)
+    let receipt = try XCTUnwrap(cleanup.receipts.first)
+    XCTAssertEqual(cleanup.reviewStatus, .idle)
+    cleanup.restore(receipt, model: model)
+    XCTAssertNotNil(cleanup.error)
+    XCTAssertFalse(cleanup.busy)
+    cleanup.askForReview(.restore(receipt), model: model)
+    try await waitForReview(cleanup)
+    guard case .accepted = cleanup.reviewStatus else { return XCTFail("Expected approval") }
+    XCTAssertEqual(try NPMCache.inventory(home: home).count, 2)
+    cleanup.restore(receipt, model: model)
+    try await waitForResult(model)
+    XCTAssertEqual(try NPMCache.inventory(home: home).count, 3)
+    XCTAssertEqual(cleanup.reviewStatus, .idle)
+  }
+
+  @MainActor func testApprovalIsBoundToFilesEvenWithIdenticalAggregates() async throws {
+    let data = Data(repeating: 4, count: 45)
+    let sha = SHA512.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    let dir = home.appendingPathComponent(".npm/_cacache/content-v2/sha512")
+      .appendingPathComponent(String(sha.prefix(2)))
+      .appendingPathComponent(String(sha.dropFirst(2).prefix(2)))
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    try data.write(to: dir.appendingPathComponent(String(sha.dropFirst(4))))
+    let model = try await reviewModel { provider, prompt in
+      XCTAssertEqual(provider, .codex)
+      XCTAssertFalse(prompt.contains(sha))
+      return "ALLOW CACHE"
+    }
+    let c = model.cleanup
+    let a = [c.files[0]]
+    let b = [c.files[1]]
+    XCTAssertEqual(NPMOperation.move(a).request, NPMOperation.move(b).request)
+    c.askForReview(.move(a), model: model)
+    try await waitForReview(c)
+    c.move(b, model: model)
+    XCTAssertFalse(c.busy)
+    XCTAssertNotNil(c.error)
+    c.move(a, model: model)
+    XCTAssertFalse(c.busy)
+    XCTAssertEqual(try NPMCache.inventory(home: home), c.files)
+  }
+
+  @MainActor func testBlockFailureMalformedAndWrongDirectionNeverStartMovement() async throws {
+    for answer in ["BLOCK RISK", "ALLOW RESTORE", "ALLOW CACHE\nBLOCK RISK", ""] {
+      let model = try await reviewModel { _, _ in
+        if answer.isEmpty { throw AdvisorClient.Failure.timeout }
+        return answer
+      }
+      let c = model.cleanup
+      c.askForReview(.move(c.files), model: model)
+      try await waitForReview(c)
+      switch c.reviewStatus {
+      case .blocked, .failed: break
+      default: XCTFail("Expected a veto or failure")
+      }
+      c.move(c.files, model: model)
+      XCTAssertNotNil(c.error)
+      XCTAssertFalse(c.busy)
+      XCTAssertEqual(try NPMCache.inventory(home: home), c.files)
+    }
+  }
+
+  @MainActor func testLateReplyAfterCancellationCannotAuthorizeOperation() async throws {
+    let started = expectation(description: "started")
+    let finished = expectation(description: "finished")
+    let model = try await reviewModel { _, _ in
+      started.fulfill()
+      try? await Task.sleep(for: .seconds(5))
+      finished.fulfill()
+      return "ALLOW CACHE"
+    }
+    let c = model.cleanup
+    c.askForReview(.move(c.files), model: model)
+    await fulfillment(of: [started], timeout: 1)
+    c.discardReview()
+    await fulfillment(of: [finished], timeout: 1)
+    await Task.yield()
+    XCTAssertEqual(c.reviewStatus, .idle)
+    c.move(c.files, model: model)
+    XCTAssertFalse(c.busy)
+    XCTAssertEqual(try NPMCache.inventory(home: home), c.files)
+  }
+
+  @MainActor func testPositiveReviewDoesNotBypassLocalRevalidation() async throws {
+    let model = try await reviewModel { _, _ in "ALLOW CACHE" }
+    let c = model.cleanup
+    let items = c.files
+    c.askForReview(.move(items), model: model)
+    try await waitForReview(c)
+    let file = home.appendingPathComponent(items[0].relativePath)
+    let edited = Data("changed".utf8)
+    try edited.write(to: file)
+    c.move(items, model: model)
+    try await waitForResult(model)
+    XCTAssertNotNil(c.error)
+    XCTAssertEqual(try Data(contentsOf: file), edited)
+    XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: trash.path).isEmpty)
+  }
+
+  @MainActor func testRetryAfterTimeoutRequiresConfirmationAndRefreshVoidsApproval() async throws {
+    actor Responder {
+      var called = false
+      func respond() throws -> String {
+        if called { return "ALLOW CACHE" }
+        called = true
+        throw AdvisorClient.Failure.timeout
+      }
+    }
+    let responder = Responder()
+    let model = try await reviewModel { _, _ in try await responder.respond() }
+    let c = model.cleanup
+    c.askForReview(.move(c.files), model: model)
+    try await waitForReview(c)
+    guard case .failed = c.reviewStatus else { return XCTFail("Expected failure") }
+    c.askForReview(.move(c.files), model: model)
+    try await waitForReview(c)
+    guard case .accepted = c.reviewStatus else { return XCTFail("Expected fresh approval") }
+    XCTAssertTrue(c.receipts.isEmpty)
+    c.prepare(model, historyOnly: false)
+    try await waitForResult(model)
+    XCTAssertEqual(c.reviewStatus, .idle)
+    c.move(c.files, model: model)
+    XCTAssertFalse(c.busy)
+    XCTAssertEqual(try NPMCache.inventory(home: home).count, 3)
   }
 
   func testBalanceDoesNotInferFreedSpaceFromSelectedBytes() {

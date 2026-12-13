@@ -2,7 +2,7 @@
 
 **Ile miejsca można odzyskać na Macu?** MyCleanMacTool pokazuje, ile zajmują pamięci podręczne i pliki kompilacji. Osobny wykres pomaga sprawdzić, co zmieniło się od ostatniej instalacji zależności lub kompilacji projektu.
 
-**0.13.0 · Build 16 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Skan działa lokalnie. Podsumowanie można udostępnić asystentowi. Po potwierdzeniu można przenieść wybrane pliki pamięci npm do Kosza i przywrócić je z historii.
+**0.14.0 · Build 17 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Skan działa lokalnie. Podsumowanie można udostępnić asystentowi. Po potwierdzeniu można przenieść wybrane pliki pamięci npm do Kosza i przywrócić je z historii.
 
 [Stan prac](docs/tematy.md) · [Wyniki CI](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) · [Scenariusze testowe](docs/plan.md) · [Zgłoszenia na GitHubie](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
@@ -41,6 +41,8 @@ Podczas pracy aplikacji pomiar wolumenu odbywa się co minutę, a skan folderów
 ## Porządkowanie pamięci npm
 
 Po zakończeniu instalacji npm wybierz **Auto Care → Posprzątaj npm…**. Zaznacz zweryfikowane pliki, kliknij **Przenieś do Kosza…** i sprawdź listę przed potwierdzeniem. Kolejna instalacja może wymagać internetu. Aplikacja nie opróżnia Kosza. Osobno pokazuje rozmiar przeniesionych plików i zmianę wolnego miejsca.
+
+**Opcjonalna recenzja.** W **Ustawienia → Tryb deweloperski** wybierz **Codex** lub **Claude**. Przed przeniesieniem i przywróceniem wybierz **Pokaż dane**, a następnie **Poproś o ocenę**. Pozytywna ocena odblokowuje przycisk potwierdzenia. Odmowa lub błąd zatrzymuje operację. Na nowej instalacji ocena jest wyłączona. [Zakres danych i wymagania](docs/agenci.md#ocena-planu-porządków)
 
 Aby cofnąć operację, wybierz **Auto Care → Historia porządków → Przywróć…**. Pliki muszą być nadal dostępne. [Zakres i ograniczenia](docs/porzadki-npm.md) · [Mapa przejść](docs/porzadki-przejscia.md)
 
@@ -81,7 +83,7 @@ W **Autostarcie** naciśnij **⌘F** i wyszukaj program lub identyfikator. Zobac
 
 ## Architektura
 
-Jeden proces łączy okno SwiftUI i menu systemowe. Opcjonalny asystent uruchamia Codex CLI w osobnym procesie. Oba widoki korzystają z tego samego stanu pomiarów.
+Jeden proces łączy okno SwiftUI i menu systemowe. Asystent skanu korzysta z Codex CLI. Opcjonalna recenzja planu korzysta z Codex CLI lub Claude Code w osobnym procesie. Oba widoki korzystają z tego samego stanu pomiarów.
 
 | Kod | Odpowiedzialność |
 |---|---|

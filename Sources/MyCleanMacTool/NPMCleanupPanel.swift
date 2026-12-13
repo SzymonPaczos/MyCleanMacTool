@@ -45,6 +45,7 @@ struct NPMCleanupPanel: View {
   @Environment(\.dismiss) private var dismiss
   @State private var history = false
   @State private var choices = NPMSelection([])
+  @State private var showingPrompt = false
   @State private var confirmation: Confirmation?
 
   private enum Confirmation {
@@ -183,6 +184,59 @@ struct NPMCleanupPanel: View {
         model.access.home + "/" + file.relativePath)
   }
 
+  private var mayConfirm: Bool {
+    if model.cleanupReviewer == .off { return true }
+    if case .accepted = cleanup.reviewStatus { return true }
+    return false
+  }
+
+  private var back: some View {
+    Button("Anuluj") {
+      cleanup.discardReview()
+      confirmation = nil
+    }.keyboardShortcut(.cancelAction)
+  }
+
+  @ViewBuilder private func review(_ action: NPMOperation) -> some View {
+    let name = model.cleanupReviewer.title
+    if model.cleanupReviewer != .off {
+      VStack(alignment: .leading, spacing: 7) {
+        HStack(spacing: 10) {
+          Label("Ocena planu · " + name, systemImage: "checkmark.shield")
+            .font(face(14, .semibold))
+          Spacer()
+          Button("Pokaż dane") { showingPrompt = true }.buttonStyle(.link)
+            .popover(isPresented: $showingPrompt) {
+              ScrollView {
+                Text(verbatim: action.request.prompt).font(face(13)).textSelection(.enabled)
+                  .fixedSize(horizontal: false, vertical: true).padding(18)
+              }.frame(width: 440, height: 306)
+            }
+          switch cleanup.reviewStatus {
+          case .idle, .failed:
+            Button(cleanup.reviewStatus == .idle ? "Poproś o ocenę" : "Spróbuj ponownie") {
+              cleanup.askForReview(action, model: model)
+            }.buttonStyle(Action(prominent: true))
+          case .waiting: ProgressView().controlSize(.small)
+          case .blocked: Text("Wstrzymano").foregroundStyle(Color.amber)
+          case .accepted: Text("Zaakceptowano").foregroundStyle(Color.good)
+          }
+        }
+        Group {
+          switch cleanup.reviewStatus {
+          case .idle:
+            Text(
+              "Wyślesz opis operacji i liczby, bez nazw i ścieżek plików. Ocena zużywa limit konta."
+            )
+          case .waiting: Text("Czekam na ocenę. Pliki pozostają na miejscu.")
+          case .failed(let reason), .blocked(let reason), .accepted(let reason):
+            Text(verbatim: reason)
+          }
+        }.fixedSize(horizontal: false, vertical: true).foregroundStyle(Color.sub)
+      }.font(face(13)).padding(12).box(CarePalette.tile, radius: 12)
+    }
+  }
+
   @ViewBuilder private func confirm(_ action: Confirmation) -> some View {
     switch action {
     case .move(let files, let size):
@@ -193,14 +247,15 @@ struct NPMCleanupPanel: View {
       )
       .font(face(13)).foregroundStyle(Color.sub).fixedSize(horizontal: false, vertical: true)
       rows(files, editable: false)
+      review(.move(files))
       HStack {
         // Keep the destructive action away from the previous click target.
         Button("Przenieś do Kosza", role: .destructive) {
           submit { cleanup.move(files, model: model) }
         }.buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
-          .disabled(files.isEmpty || !cleanup.allowed)
+          .disabled(!mayConfirm || files.isEmpty || !cleanup.allowed)
         Spacer()
-        Button("Anuluj") { confirmation = nil }.keyboardShortcut(.cancelAction)
+        back
       }
     case .restore(let receipt):
       VStack(alignment: .leading, spacing: 16) {
@@ -210,18 +265,19 @@ struct NPMCleanupPanel: View {
           .font(face(15, .medium))
         Text("Aplikacja sprawdzi dostępność i zawartość plików. Nie nadpisze istniejących danych.")
         Text("macOS może poprosić o dostęp do Kosza.").foregroundStyle(Color.sub)
+        review(.restore(receipt))
         HStack {
-          Button("Anuluj") { confirmation = nil }.keyboardShortcut(.cancelAction)
-          Spacer()
           Button("Przywróć") { submit { cleanup.restore(receipt, model: model) } }
-            .buttonStyle(Action(prominent: true))
+            .buttonStyle(Action(prominent: true)).disabled(!mayConfirm)
+          Spacer()
+          back
         }
       }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
   }
 
   private func submit(_ operation: () -> Void) {
-    guard !cleanup.busy else { return }
+    guard !cleanup.busy, mayConfirm else { return }
     confirmation = nil
     choices = NPMSelection([])
     history = true

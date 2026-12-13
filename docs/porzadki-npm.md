@@ -2,6 +2,8 @@
 
 Od 0.13.0 w Auto Care można przenieść wybrane pliki pamięci podręcznej npm do systemowego Kosza. Działanie jest lokalne i wymaga decyzji użytkownika. Sam skan, monitoring i asystent nie przenoszą plików.
 
+Przy włączonej [ocenie w trybie deweloperskim](agenci.md#ocena-planu-porządków) przed każdym końcowym potwierdzeniem wybierz **Poproś o ocenę**. Na tym ekranie możesz sprawdzić, jakie podsumowanie otrzyma Codex lub Claude. Obie operacje wymagają niezależnej pozytywnej oceny.
+
 ## Wybór i wynik
 
 1. Zakończ instalacje npm. W **Auto Care** poczekaj na wynik obejmujący katalog domowy lub `~/.npm`. Kliknij **Posprzątaj npm…**. Do listy można też wrócić przez **Historia porządków → Pliki**.
@@ -31,4 +33,4 @@ Przywracanie wymaga zachowania plików i ich katalogów nadrzędnych. Aplikacja 
 
 Dwie próby na osobnym wolumenie APFS z włączoną obsługą właścicieli objęły cztery sztuczne wpisy utworzone przez bibliotekę `cacache`. W każdej próbie systemowy Kosz tego wolumenu przyjął dwa wybrane pliki (7 MiB), dwa pozostały na miejscu. Drugi proces odczytał dziennik i przywrócił oba pliki. Porównanie wszystkich czterech zawartości bajt po bajcie powiodło się. Po drugiej próbie biblioteka również odczytała wszystkie wpisy z indeksu.
 
-W podglądzie poza ekranem sprawdzono widoczność przycisku w oknie 1050 × 660 i układ listy, potwierdzenia oraz historii w obu motywach. [Mapa 19 scenariuszy](porzadki-przejscia.md) wynika z kodu. Pozostaje sprawdzić, czy osoby testujące rozpoznają pliki po rozmiarze i ścieżce ze skrótem oraz czy samodzielnie odnajdują cofnięcie. Osobnej próby na koncie testowym wymagają odmowy dostępu, odtworzenie po restarcie Maca i [pomiary z migawkami APFS](plan.md#pierwsze-porządki-w-auto-care).
+W podglądzie poza ekranem sprawdzono widoczność przycisku w oknie 1050 × 660 i układ listy, potwierdzenia oraz historii w obu motywach. [Mapa 29 scenariuszy](porzadki-przejscia.md) wynika z kodu. Pozostaje sprawdzić, czy osoby testujące rozpoznają pliki po rozmiarze i ścieżce ze skrótem oraz czy samodzielnie odnajdują cofnięcie. Osobnej próby na koncie testowym wymagają odmowy dostępu, odtworzenie po restarcie Maca i [pomiary z migawkami APFS](plan.md#pierwsze-porządki-w-auto-care).

@@ -190,6 +190,33 @@ class UXFlowsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             ux_flows.options(False, False, advisor=True, cleanup=True)
 
+    def test_developer_mode_needs_review_then_user_confirmation_for_each_operation(self):
+        data = json.loads((ux_flows.DOCS / "porzadki-przejscia.json").read_text(encoding="utf-8"))
+        normal, reviewed = data["products"]
+        paths = reviewed["paths"]
+        self.assertEqual(paths.keys(), data["scenarios"].keys())
+        costs = ux_flows.graph(reviewed, data["scenarios"])
+        for preview, operation, back in [("I", "J", "H"), ("M", "N", "L")]:
+            pending, approved, denied, failed = [preview + str(i) for i in range(1, 5)]
+            for target, required in [(pending, {preview: 1, failed: 1}),
+                                     (approved, {pending: 0}), (operation, {approved: 1})]:
+                incoming = {start: cost for (start, end), cost in costs.items() if end == target}
+                self.assertEqual(incoming, required)
+            for state in (pending, approved, denied, failed):
+                self.assertEqual(costs[state, back], 1)
+            self.assertEqual({end for start, end in costs if start == denied}, {back})
+            self.assertEqual({end for start, end in costs if start == failed}, {back, pending})
+        for key, route in paths.items():
+            if normal["paths"][key] is None:
+                self.assertTrue({"J", "N"}.isdisjoint(route), key)
+        for name, count in {"enableReview": 2, "disableReview": 2, "move": 5, "manual": 6,
+                            "restore": 3, "restoreAfterRestart": 4, "denyMove": 2, "denyRestore": 2,
+                            "retryMove": 2, "retryRestore": 2, "cancelMoveReview": 1,
+                            "cancelRestoreReview": 1, "cancelApprovedMove": 2,
+                            "cancelApprovedRestore": 2}.items():
+            with self.subTest(scenario=name):
+                self.assertTrue(ux_flows.path_cell(paths, name, costs).startswith(f"**{count}**"))
+
     def test_split_maps_show_each_edge_once_and_keep_shared_destinations(self):
         self.product.update(choices=["B"], zones={"Start": ["A"], "Wynik": ["B", "C"]},
                             splitByZone=True)

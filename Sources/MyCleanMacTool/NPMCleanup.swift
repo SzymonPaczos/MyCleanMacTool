@@ -22,6 +22,32 @@ struct CleanupOutcome: Equatable {
   }
 }
 
+enum NPMOperation: Sendable, Equatable {
+  case move([NPMBlob])
+  case restore(TrashReceipt)
+
+  var request: CleanupReviewRequest {
+    switch self {
+    case .move(let files):
+      return CleanupReviewRequest(
+        restoring: false, count: files.count,
+        bytes: files.reduce(0) { $0 + $1.bytes }, largest: files.lazy.map(\.bytes).max() ?? 0,
+        interrupted: false)
+    case .restore(let entry):
+      return CleanupReviewRequest(
+        restoring: true, count: entry.count, bytes: entry.remainingBytes,
+        largest: entry.largestBlob, interrupted: !entry.inTrash)
+    }
+  }
+}
+
+enum ReviewStatus: Equatable {
+  case idle, waiting
+  case accepted(String)
+  case blocked(String)
+  case failed(String)
+}
+
 /// One explicit user selection. Only the dedicated inventory can create a plan.
 /// Neither old scan entries nor model responses are accepted as file operations.
 @MainActor
@@ -35,6 +61,17 @@ final class NPMCleanup: ObservableObject {
   @Published private(set) var canCancel = false
   var busy: Bool { working != nil }
 
+  typealias SendReview = @Sendable (CleanupReviewer, String) async throws -> String
+  private struct Approval {
+    let action: NPMOperation
+    let scope: Scope
+    let reviewer: CleanupReviewer
+  }
+  @Published private(set) var reviewStatus: ReviewStatus = .idle
+  private var approval: Approval?
+  private var pendingReview: Task<Void, Never>?
+  private var reviewID: UUID?
+  private let sendReview: SendReview?
   private let home: URL
   private let trash: NPMTrash?
   private let measure: @Sendable () throws -> Sample
@@ -53,11 +90,12 @@ final class NPMCleanup: ObservableObject {
   }
 
   init(
-    home: URL, trash: NPMTrash?,
+    home: URL, trash: NPMTrash?, sendReview: SendReview? = nil,
     measure: @escaping @Sendable () throws -> Sample = { try Sample.measure() }
   ) {
     self.home = home
     self.trash = trash
+    self.sendReview = sendReview
     self.measure = measure
   }
 
@@ -78,6 +116,7 @@ final class NPMCleanup: ObservableObject {
 
   func prepare(_ model: Monitor, historyOnly: Bool) {
     guard !busy else { return }
+    discardReview()
     files = []
     plan = nil
     outcome = nil
@@ -122,28 +161,120 @@ final class NPMCleanup: ObservableObject {
     }
   }
 
-  func move(_ selected: [NPMBlob], model: Monitor) {
-    guard !busy else { return }
-    guard let trash, let plan, plan == Scope(model), permitted(model),
-      model.running == nil, !selected.isEmpty, Set(selected.map(\.id)).count == selected.count,
-      Set(selected).isSubset(of: Set(files))
-    else {
-      error =
-        "Nie można potwierdzić wyboru. Po zakończeniu skanu odśwież listę i zaznacz pliki ponownie."
+  private func valid(_ action: NPMOperation, _ model: Monitor) -> Bool {
+    guard !busy, trash != nil, model.running == nil, model.access.home == home.path else {
+      return false
+    }
+    switch action {
+    case .move(let selected):
+      return plan == Scope(model) && permitted(model) && !selected.isEmpty
+        && Set(selected.map(\.id)).count == selected.count && Set(selected).isSubset(of: Set(files))
+    case .restore(let receipt):
+      return receipt.canRestore && receipts.contains(receipt)
+    }
+  }
+
+  func discardReview() {
+    reviewID = nil
+    pendingReview?.cancel()
+    pendingReview = nil
+    approval = nil
+    reviewStatus = .idle
+  }
+
+  func askForReview(_ action: NPMOperation, model: Monitor) {
+    guard reviewStatus == .idle || canRetry else { return }
+    let reviewer = model.cleanupReviewer
+    guard reviewer != .off, model.cleanupSheet != nil, valid(action, model) else {
+      reviewStatus = .blocked("Plan jest nieaktualny. Odśwież listę i ponów wybór.")
       return
     }
-    perform(trash, restoring: nil, model: model) { try trash.move(selected) }
+    let scope = Scope(model)
+    let id = UUID()
+    let request = action.request
+    reviewID = id
+    reviewStatus = .waiting
+    pendingReview = Task { [sendReview] in
+      defer {
+        if reviewID == id {
+          pendingReview = nil
+          reviewID = nil
+        }
+      }
+      do {
+        try Task.checkCancellation()
+        let answer: String
+        if let sendReview {
+          answer = try await sendReview(reviewer, request.prompt)
+        } else {
+          guard !model.isPreview, !Monitor.isQA else {
+            throw Problem("Ocena niedostępna w podglądzie.")
+          }
+          switch reviewer {
+          case .codex: answer = try await AdvisorClient.codex.ask(request.prompt)
+          case .claude: answer = try await ClaudeReviewClient.ask(request.prompt)
+          case .off: throw Problem("Wybierz asystenta w Ustawieniach.")
+          }
+        }
+        guard !Task.isCancelled, reviewID == id else { return }
+        guard model.cleanupSheet != nil, model.cleanupReviewer == reviewer,
+          Scope(model) == scope, valid(action, model)
+        else {
+          reviewStatus = .blocked("Plan zmienił się podczas oceny. Sprawdź go ponownie.")
+          return
+        }
+        switch try request.verdict(from: answer) {
+        case .allow(let message):
+          approval = Approval(action: action, scope: scope, reviewer: reviewer)
+          reviewStatus = .accepted(message)
+        case .block(let message):
+          reviewStatus = .blocked(message)
+        }
+      } catch {
+        guard reviewID == id else { return }
+        reviewStatus = .failed(Self.reason(error))
+      }
+    }
+  }
+
+  private var canRetry: Bool {
+    if case .failed = reviewStatus { return true }
+    return false
+  }
+
+  func move(_ selected: [NPMBlob], model: Monitor) {
+    execute(.move(selected), model: model)
   }
 
   func restore(_ receipt: TrashReceipt, model: Monitor) {
+    execute(.restore(receipt), model: model)
+  }
+
+  // The checked intent is the only input to the write path. Neither an aggregate match
+  // nor a model response can substitute another selection or start an operation.
+  private func execute(_ action: NPMOperation, model: Monitor) {
     guard !busy else { return }
-    guard let trash, model.running == nil, model.access.home == home.path,
-      let saved = receipts.first(where: { $0.id == receipt.id && $0.canRestore })
-    else {
-      error = "Nie można przywrócić tej pozycji. Po zakończeniu skanu odśwież historię."
+    let accepted = approval
+    discardReview()
+    guard let trash, valid(action, model) else {
+      error = "Nie można potwierdzić wyboru. Po zakończeniu skanu odśwież listę i ponów wybór."
       return
     }
-    perform(trash, restoring: saved, model: model) { try trash.restore(saved) }
+    if model.cleanupReviewer != .off {
+      guard model.cleanupSheet != nil, let accepted,
+        accepted.reviewer == model.cleanupReviewer, accepted.scope == Scope(model),
+        accepted.action == action
+      else {
+        error = "Potrzebna jest pozytywna ocena tego planu. Sprawdź go ponownie."
+        return
+      }
+    }
+    switch action {
+    case .move(let selected):
+      perform(trash, restoring: nil, model: model) { try trash.move(selected) }
+    case .restore(let saved):
+      perform(trash, restoring: saved, model: model) { try trash.restore(saved) }
+    }
   }
 
   private func perform(
@@ -205,6 +336,7 @@ final class NPMCleanup: ObservableObject {
   }
 
   func close(_ model: Monitor) {
+    discardReview()
     guard !busy else {
       cancel()
       return

@@ -20,11 +20,7 @@ enum AdvisorClient: String, CaseIterable, Identifiable, Sendable {
   }
 
   func findExecutable(in directories: [URL]) -> URL? {
-    directories.lazy.map { $0.appendingPathComponent(rawValue).resolvingSymlinksInPath() }
-      .first { url in
-        FileManager.default.isExecutableFile(atPath: url.path)
-          && (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
-      }
+    AdvisorProcess.findExecutable(named: rawValue, in: directories)
   }
 
   func ask(_ prompt: String) async throws -> String {
@@ -33,17 +29,10 @@ enum AdvisorClient: String, CaseIterable, Identifiable, Sendable {
   }
 
   func ask(_ prompt: String, executable: URL, timeout: Duration) async throws -> String {
-    try Task.checkCancellation()
-    guard !prompt.isEmpty, prompt.utf8.count <= 8192 else { throw Failure.size }
-    let status = try await run(executable, input: nil, timeout: min(timeout, .seconds(10)))
-    guard let status, hasSubscriptionLogin(status) else { throw Failure.login(title) }
-
-    guard let output = try await run(executable, input: prompt, timeout: timeout),
-      let text = String(data: output, encoding: .utf8)?.trimmingCharacters(
-        in: .whitespacesAndNewlines),
-      !text.isEmpty
-    else { throw Failure.response(title) }
-    return text
+    try await AdvisorProcess(
+      title: title, loginArguments: loginArguments, requestArguments: requestArguments,
+      loginOnStandardError: true, extraEnvironment: [:]
+    ).ask(prompt, executable: executable, timeout: timeout, accepts: hasSubscriptionLogin)
   }
 
   private var loginArguments: [String] { ["login", "status"] }
@@ -69,6 +58,59 @@ enum AdvisorClient: String, CaseIterable, Identifiable, Sendable {
     ] + disabled.flatMap { ["--disable", $0] } + ["-"]
   }
 
+  enum Failure: LocalizedError, Equatable {
+    case missing(String)
+    case login(String)
+    case response(String)
+    case size, timeout
+
+    var errorDescription: String? {
+      switch self {
+      case .missing(let title): "Nie można uruchomić \(title). Sprawdź instalację."
+      case .login(let title):
+        "Nie udało się potwierdzić logowania w \(title). Zaloguj się na konto w tym narzędziu."
+      case .response(let title):
+        "Brak odpowiedzi z \(title). Sprawdź połączenie i wersję narzędzia."
+      case .size: "Wiadomość przekracza limit rozmiaru."
+      case .timeout: "Minął czas oczekiwania na odpowiedź. Spróbuj ponownie."
+      }
+    }
+  }
+}
+
+/// Shared one-shot transport. No inherited keys, shell interpolation or working project.
+struct AdvisorProcess: Sendable {
+  private typealias Failure = AdvisorClient.Failure
+  let title: String
+  let loginArguments: [String]
+  let requestArguments: [String]
+  let loginOnStandardError: Bool
+  let extraEnvironment: [String: String]
+
+  static func findExecutable(named name: String, in directories: [URL]) -> URL? {
+    directories.lazy.map { $0.appendingPathComponent(name).resolvingSymlinksInPath() }
+      .first { url in
+        FileManager.default.isExecutableFile(atPath: url.path)
+          && (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+      }
+  }
+
+  func ask(_ prompt: String, executable: URL, timeout: Duration, accepts: (Data) -> Bool)
+    async throws -> String
+  {
+    try Task.checkCancellation()
+    guard !prompt.isEmpty, prompt.utf8.count <= 8192 else { throw Failure.size }
+    let status = try await run(executable, input: nil, timeout: min(timeout, .seconds(10)))
+    guard let status, accepts(status) else { throw Failure.login(title) }
+
+    guard let output = try await run(executable, input: prompt, timeout: timeout),
+      let text = String(data: output, encoding: .utf8)?.trimmingCharacters(
+        in: .whitespacesAndNewlines),
+      !text.isEmpty
+    else { throw Failure.response(title) }
+    return text
+  }
+
   private func run(_ executable: URL, input: String?, timeout: Duration) async throws -> Data? {
     try Task.checkCancellation()
     let files = FileManager.default
@@ -88,6 +130,7 @@ enum AdvisorClient: String, CaseIterable, Identifiable, Sendable {
       "HOME": files.homeDirectoryForCurrentUser.path,
       "LANG": "en_US.UTF-8", "TMPDIR": files.temporaryDirectory.path,
     ]
+    process.environment?.merge(extraEnvironment) { _, value in value }
     process.arguments = input == nil ? loginArguments : requestArguments
 
     // Prefill a bounded, nonblocking pipe before launch. The prompt never touches argv or a file.
@@ -106,7 +149,7 @@ enum AdvisorClient: String, CaseIterable, Identifiable, Sendable {
     process.standardInput = stdin
     process.standardOutput = stdout
     // Codex writes its login confirmation to stderr. Never expose diagnostics as an answer.
-    process.standardError = input == nil ? stdout : FileHandle.nullDevice
+    process.standardError = input == nil && loginOnStandardError ? stdout : FileHandle.nullDevice
     do { try process.run() } catch { throw Failure.missing(title) }
     defer {
       if process.isRunning { kill(process.processIdentifier, SIGKILL) }
@@ -128,22 +171,6 @@ enum AdvisorClient: String, CaseIterable, Identifiable, Sendable {
         }
         if count < 0 && errno != EAGAIN && errno != EINTR { throw Failure.response(title) }
         try await Task.sleep(for: .milliseconds(25))
-      }
-    }
-  }
-
-  enum Failure: LocalizedError, Equatable {
-    case missing(String), login(String), response(String), size, timeout
-
-    var errorDescription: String? {
-      switch self {
-      case .missing(let title): "Nie można uruchomić \(title). Sprawdź instalację."
-      case .login(let title):
-        "Nie udało się potwierdzić logowania w \(title). Zaloguj się na konto w tym narzędziu."
-      case .response(let title):
-        "Brak odpowiedzi z \(title). Sprawdź połączenie i wersję narzędzia."
-      case .size: "Wiadomość przekracza limit rozmiaru."
-      case .timeout: "Minął czas oczekiwania na odpowiedź. Spróbuj ponownie."
       }
     }
   }

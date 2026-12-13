@@ -86,6 +86,22 @@ final class Monitor: ObservableObject {
   let advisor: AdvisorSession
   let cleanup: NPMCleanup
   @Published var cleanupSheet: CleanupSheet?
+  @Published private(set) var cleanupReviewer: CleanupReviewer = .off
+
+  private static let reviewKey = "cleanupReviewer"
+  private static func reviewer(in prefs: UserDefaults) -> CleanupReviewer {
+    guard prefs.object(forKey: reviewKey) != nil else { return .off }
+    // A corrupted preference must never silently remove the review step.
+    return CleanupReviewer(rawValue: prefs.string(forKey: reviewKey) ?? "") ?? .codex
+  }
+
+  func setCleanupReviewer(_ reviewer: CleanupReviewer) {
+    guard cleanupSheet == nil, !cleanup.busy else { return }
+    cleanup.discardReview()
+    prefs.set(reviewer.rawValue, forKey: Self.reviewKey)
+    cleanupReviewer = reviewer
+  }
+
   @Published var showAdvisor = false
   @Published var configured = false
   @Published var recording = false
@@ -134,6 +150,7 @@ final class Monitor: ObservableObject {
       advisor ?? AdvisorSession(send: { _ in throw AdvisorClient.Failure.missing("Codex") })
     isPreview = true
     prefs = previewPreferences
+    cleanupReviewer = Self.reviewer(in: prefs)
     failures = WatchFailures(prefs: prefs)
     access = AccessCenter(prefs: prefs, home: home)
     configured = true
@@ -154,6 +171,7 @@ final class Monitor: ObservableObject {
     let target = NPMTrash(
       home: home, directory: folder.appendingPathComponent("npm-trash", isDirectory: true))
     cleanup = NPMCleanup(home: home, trash: Self.isQA ? nil : target)
+    cleanupReviewer = Self.reviewer(in: prefs)
     if !prefs.bool(forKey: "configured") {
       prefs.set([Self.home], forKey: "roots")
       prefs.set(true, forKey: "recording")
@@ -218,7 +236,10 @@ final class Monitor: ObservableObject {
   func tick() {
     do {
       let sample = try Sample.measure()
-      if let live, live.disk != sample.disk { advisor.scopeChanged() }
+      if let live, live.disk != sample.disk {
+        advisor.scopeChanged()
+        cleanup.discardReview()
+      }
       live = sample
       lastError = nil
       if recording {
@@ -273,6 +294,7 @@ final class Monitor: ObservableObject {
 
   func scopeChanged() {
     advisor.scopeChanged()
+    cleanup.discardReview()
     cleanup.cancel()
     clearCloudIfNeeded()
     if running == .watch { cancel() }

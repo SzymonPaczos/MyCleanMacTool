@@ -3,7 +3,7 @@ import Foundation
 
 /// A manifest is a write-ahead record for one private directory of content-addressed blobs.
 /// No arbitrary source or destination paths are decoded from disk.
-struct TrashReceipt: Identifiable, Codable, Sendable {
+struct TrashReceipt: Identifiable, Codable, Equatable, Sendable {
   fileprivate enum State: String, Codable {
     case preparing, handingOff, inTrash, restoring, restored
   }
@@ -26,6 +26,7 @@ struct TrashReceipt: Identifiable, Codable, Sendable {
   var movedBytes: Int64 { trashName == nil ? 0 : total }
   var remainingBytes: Int64 { canRestore ? outstanding ?? total : 0 }
   var count: Int { blobs.count }
+  var largestBlob: Int64 { blobs.lazy.map(\.bytes).max() ?? 0 }
   var inTrash: Bool { state == .inTrash }
   var canRestore: Bool { state != .restored }
 
@@ -185,9 +186,12 @@ struct NPMTrash: Sendable {
 
   func restore(_ receipt: TrashReceipt) throws -> TrashReceipt {
     try withJournal { root in
-      // Use only the identifier from the caller. Never replay a stale UI copy.
+      // Compare the entire reviewed entry under the journal lock.
       var current = try read(directory.appendingPathComponent(receipt.filename))
       guard current.canRestore else { return current }
+      guard current == receipt else {
+        throw Problem("Wpis zmienił się od podglądu. Odśwież historię i sprawdź plan ponownie.")
+      }
       let stage = directory.appendingPathComponent(current.folder, isDirectory: true)
       let url: URL
       if (try? Self.verifyFolder(current, url: stage)) != nil {

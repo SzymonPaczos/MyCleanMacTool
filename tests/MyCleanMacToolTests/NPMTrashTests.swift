@@ -217,6 +217,9 @@ final class NPMTrashTests: XCTestCase {
     XCTAssertThrowsError(try interrupted.restore(receipt))
     let incomplete = try XCTUnwrap(try manager.history().first)
     XCTAssertEqual(incomplete.remainingBytes, 53)
+    // An earlier approval cannot be reused for a different on-disk manifest.
+    XCTAssertThrowsError(try manager.restore(receipt))
+    XCTAssertEqual(try manager.history().first, incomplete)
     XCTAssertNotNil(incomplete.warning)
     try NPMCache.validateMoved(files[0], at: first)
     let restored = try manager.restore(incomplete)
