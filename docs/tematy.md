@@ -2,15 +2,19 @@
 
 [Uruchomienie](../README.md) · [Plan funkcji i prac](droga-do-1.0.md) · [Plan weryfikacji](plan.md) · [GitHub Issues](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
-**[0.13.0 · Build 16](https://github.com/SzymonPaczos/MyCleanMacTool/commit/5ab3de7) · macOS 14+ · wersja testowa**
+**[0.14.0 · Build 17](https://github.com/SzymonPaczos/MyCleanMacTool/commit/25989ab) · macOS 14+ · wersja testowa**
 
-Weryfikacja lokalna obejmuje 179 testów Swift, 13 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
+Weryfikacja lokalna obejmuje 196 testów Swift, 14 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
 
 **Ile miejsca można odzyskać i na czym?** W Auto Care użytkownik uruchamia skan, odczytuje szacunek i otwiera największą kategorię lub ranking folderów. Widok **Zajętość dysku** odpowiada na drugie pytanie o to, co zmieniło się między pomiarami, np. po instalacji zależności i kompilacji projektu.
 
 ## Analiza i pierwsze porządki
 
-**[Porządki npm](porzadki-npm.md)** są dostępne w Auto Care. Użytkownik wybiera sprawdzone pliki, potwierdza przeniesienie do Kosza i może przywrócić je z historii. Po operacji widzi rozmiar i osobny bilans wolnego miejsca. Aplikacja nie opróżnia Kosza. [Mapa 19 ścieżek](porzadki-przejscia.md) obejmuje też odmowę, anulowanie i konflikty. Przy minimalnym rozmiarze okna przycisk mieści się pod wynikiem skanu.
+**[Tryb deweloperski](agenci.md#ocena-planu-porządków)** w Ustawieniach pozwala wybrać Codex lub Claude do oceny planu przed przeniesieniem do Kosza i przed przywróceniem z historii. Pozytywna ocena odblokowuje osobne potwierdzenie. Odmowa lub błąd zatrzymuje operację. Na nowej instalacji ocena jest wyłączona. Włączenie nie zmienia ustawień stałych analiz.
+
+Oba narzędzia zwróciły poprawną decyzję dla fikcyjnego planu. W podglądzie poza ekranem sprawdzono ustawienia, pytanie, zgodę i odmowę w obu motywach. [Testy](../tests/MyCleanMacToolTests/NPMCleanupTests.swift) obejmują m.in. odpowiedź po anulowaniu, błędy, ponowienie i podmianę wyboru przy identycznych sumach. Następna próba z użytkownikiem powinna sprawdzić, czy odróżnia on akceptację modelu od wykonania operacji. Kontynuować 0A i 3A z listy poniżej.
+
+**[Porządki npm](porzadki-npm.md)** są dostępne w Auto Care. Użytkownik wybiera sprawdzone pliki, potwierdza przeniesienie do Kosza i może przywrócić je z historii. Po operacji widzi rozmiar i osobny bilans wolnego miejsca. Aplikacja nie opróżnia Kosza. [Mapa 29 ścieżek](porzadki-przejscia.md) obejmuje też odmowę, anulowanie i konflikty. Przy minimalnym rozmiarze okna przycisk mieści się pod wynikiem skanu.
 
 [Asystent skanu #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) otwiera zakładkę **Analizy**. Po włączeniu Codex ocenia ostatni nieoceniony wynik i kolejne udane skany folderów. [Historia](agenci.md#asystent-skanu) pozostaje na Macu do ręcznego wyczyszczenia. Zmiana zakresu zatrzymuje automat. Ręczna rozmowa ma osobny kontekst i nie trafia do historii analiz.
 
