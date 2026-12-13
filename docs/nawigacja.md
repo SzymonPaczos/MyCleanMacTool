@@ -129,4 +129,19 @@ Liczymy kliknięcia od widocznego paska do wskazanego celu, bez skrótów. W Dos
 
 Osoby często sprawdzające zależności mogłyby przypiąć **Projekty** do paska. Po przypięciu otwarcie widoku kosztowałoby **1** kliknięcie. Tabela zakłada układ domyślny.
 
-**Ryzyko i test nazw.** „Ten Mac” może ukryć Autostart i Projekty, a „iCloud” sugerować dostęp do całego konta. Pokaż same nazwy w dwóch układach w zmiennej kolejności. Poproś o znalezienie programu uruchamianego w tle, sprawdzenie miejsca zajętego przez lokalne kopie z chmury i przygotowanie porządku na jednym z dwóch podłączonych nośników. Bez wskazówek zapisz pierwszy wybór, cofnięcia i oczekiwany zakres danych. Porównaj „Ten Mac” z nazwą komputera oraz „iCloud” z „iCloud Drive · na tym Macu”.
+### Jak sprawdzić wariant przed wdrożeniem
+
+Poproś pięć osób o wykonanie sześciu zadań w kolejności z tabeli, bez podpowiedzi i nazw przycisków. To pilotaż. Przy remisie zachowaj obecny pasek i powtórz próbę po dopracowaniu nazw.
+
+1. Pokaż, kiedy w ostatnich 24 godzinach gwałtownie ubyło miejsca na komputerze.
+2. Znajdź listę programów uruchamianych w tle.
+3. Sprawdź, ile miejsca po ostatnim skanie zajmują zależności npm.
+4. Ustal, czy ostatnia próba odczytu plików z chmury zapisanych na komputerze się udała.
+5. Rozpocznij porządkowanie zdjęć na wskazanym z dwóch nośników. Zatrzymaj się przy wyborze folderu.
+6. Znajdź miejsce, gdzie zmienisz częstotliwość pomiarów.
+
+Porównaj makiety 0.9.0 i wariantu z miejscami na tych samych fikcyjnych danych. Zmieniaj kolejność makiet między osobami. Zapisuj pierwszy wybór, cofnięcia, kliknięcia i ukończenie bez pomocy. Osobno porównaj „Ten Mac” z nazwą komputera oraz „iCloud” z „iCloud Drive · na tym Macu”.
+
+**Próby dodatkowe.** Podczas skanu zmień miejsce. Sprawdź widoczność postępu, powrót i anulowanie bez uruchomienia drugiego skanu. Zasymuluj odłączenie dysku i niedostępność iCloud. Użytkownik powinien rozpoznać brak bieżącego odczytu, odróżnić go od zera i wskazać następny krok bez udzielania zgody.
+
+**Decyzja.** Wybierz nowy układ, jeśli dla każdego zadania co najmniej tyle samo osób osiąga cel bez pomocy, a łącznie jest mniej błędnych pierwszych wyborów. Pomylenie nośnika lub lokalnych kopii z całym kontem wymaga poprawki. Przy gorszym wyniku zachowaj obecny układ, popraw nazwy lub skróty i powtórz próbę.

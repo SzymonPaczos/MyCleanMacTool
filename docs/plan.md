@@ -1,6 +1,6 @@
 # Plan weryfikacji MyCleanMacTool
 
-[Uruchomienie](../README.md#jak-uruchomić) · [Stan prac](tematy.md) · [Zasady pomiarów](pomiary.md)
+[Uruchomienie](../README.md#jak-uruchomić) · [Plan funkcji i prac](droga-do-1.0.md) · [Stan prac](tematy.md) · [Zasady pomiarów](pomiary.md)
 
 ## Testy automatyczne
 
@@ -105,3 +105,23 @@ Obecny zakres obejmuje lokalne foldery na macOS. [Prototyp wymiany notatek](agen
 | 29 | [Archiwum](archiwum.md) tylko do odczytu, dwa przebiegi | Aplikacja nie zapisuje na źródle. Grupy i decyzje pozostają takie same. |
 | 30 | Różne formy Unicode i kolizja wielkości liter na celu | Widoczny konflikt. Bez propozycji nadpisania. |
 | 31 | Odłączenie nośnika w trakcie analizy i podłączenie innego o tej samej nazwie | Raport częściowy, bez automatycznego wznowienia na innym nośniku. |
+
+## Pierwsze porządki w Auto Care
+
+Próby dla [propozycji 1.0](droga-do-1.0.md) dotyczą wyłącznie symulacji i tymczasowych projektów na izolowanym koncie testowym. Wersja 0.9.0 działa w trybie podglądu. Aplikacja nie opróżnia Kosza.
+
+Jedną pozycją jest niewielki katalog produktów kompilacji SwiftPM. Warunkiem wyboru jest zgodność z manifestem pakietu, układem produktów i regułami ignorowania Git oraz pełny spis plików. Źródła, pobrane zależności, obce elementy, dowiązania lub brak dowodów blokują cały katalog. Przed próbą zapisz tożsamość wolumenu i katalogu, ścieżki względne oraz sumy kontrolne wszystkich plików.
+
+| ID | Warunek i działanie | Oczekiwany wynik |
+|---|---|---|
+| 32 | W kategorii jest 31 katalogów. Z widocznych 30 wybierz dwa, odznacz jeden i anuluj. | „Znaleziono” obejmuje 31 katalogów. „Wybrano” obejmuje jeden i pokazuje pełny spis oraz koszt kompilacji. Po anulowaniu wszystko pozostaje na miejscu. |
+| 33 | W osobnych próbach dodaj źródło, obcy plik lub dowiązanie, ukryj część spisu albo usuń dowód pochodzenia produktów. | Katalog pozostaje w raporcie z powodem blokady. Nie można zatwierdzić nawet rozpoznanej części. |
+| 34 | Po przeniesieniu pierwszego katalogu rozpocznij kompilację drugiego. Powtórz z utratą dostępu do drugiego katalogu. | Seria się zatrzymuje. Dziennik wskazuje lokalizację pierwszego katalogu w Koszu i powód pominięcia drugiego. Pierwszy można przywrócić. |
+| 35 | Zasymuluj awarię po zapisie zamiaru, następnie w osobnej próbie po przeniesieniu do Kosza przed zapisem wyniku. | Po restarcie aplikacja uzgadnia dziennik z tożsamością i zawartością katalogu w źródle lub Koszu. Nie wznawia serii. Niejednoznaczny stan blokuje dalsze działanie. |
+| 36 | Po restarcie przywróć cały katalog do wolnej pierwotnej lokalizacji. Powtórz z awarią po przywróceniu przed zapisem wyniku. | Wszystkie ścieżki i sumy kontrolne odpowiadają spisowi. Po kolejnym uruchomieniu aplikacja rozpoznaje przywrócenie i nie powtarza zapisu. |
+| 37 | Przed przywróceniem kompilator odtworzył katalog pod tą samą nazwą. W osobnej próbie w Koszu jest inny katalog o nazwie oryginału. | Obie wersje pozostają na miejscu. Przywracanie nie scala katalogów, nie nadpisuje nowszej pracy ani nie wybiera zamiennika. |
+| 38 | Po przeniesieniu 2 GB do Kosza dostępne miejsce na tym samym wolumenie się nie zmieniło. Powtórz bez końcowego pomiaru i z równoległym zapisem. | Osobno widać przeniesione 2 GB, rozmiar pozycji nadal rozpoznanych w Koszu i zmianę wolnego miejsca 0 B według `volumeAvailableCapacity`. Bez pomiaru „Nie ustalono”. Przy innych zapisach raport pokazuje saldo całego wolumenu. |
+| 39 | Na testowym wolumenie Kosz jest niedostępny albo odmawia przyjęcia katalogu. | Operacja zablokowana z podanym powodem. Spis w źródle pozostaje zgodny. Zero trwałych usunięć. |
+| 40 | Po próbie 38 na izolowanym koncie testowym Kosz zawierający tylko dane próby został opróżniony poza aplikacją. W drugim wariancie katalog przeniesiono poza Kosz. Powtórz z migawką APFS i bez niej. | Raport zachowuje wcześniejszy wynik oraz osobny pomiar tego samego wolumenu po zmianie wraz ze stanem migawek. Zniknięcie katalogu oznacza brak możliwości przywrócenia z Kosza. Nie dowodzi usunięcia ani zwolnienia bloków. |
+| 41 | Między ostatnią kontrolą a przeniesieniem podmień katalog na inny o tym samym rozmiarze. Osobno wstaw do katalogu pobraną zależność z ręcznie zmienionym plikiem. | Każdy wariant zatrzymuje serię bez przeniesienia podmienionych lub zmienionych danych. Jeśli nie da się tego zapewnić, cała kategoria pozostaje w trybie podglądu. |
+| 42 | Po przeniesieniu katalogu w 1.0 wróć do 0.9.0, następnie zainstaluj poprawkę wyłączającą nowe operacje. Powtórz z nieznaną wersją dziennika. | Powrót zachowuje wersjonowany dziennik. Poprawka blokuje nowe porządki, ale pozwala odczytać zgodny dziennik i przywrócić katalog. Nieznany format pozostaje nienaruszony i blokuje zapis. |

@@ -1,6 +1,6 @@
 # MyCleanMacTool · projekt produktu
 
-[Start](../README.md) · [Pomiary](pomiary.md) · [Kryteria odbioru](plan.md)
+[Start](../README.md) · [Plan funkcji i prac](droga-do-1.0.md) · [Pomiary](pomiary.md) · [Kryteria odbioru](plan.md)
 
 ## Zakres bieżącej aplikacji
 

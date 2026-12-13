@@ -1,6 +1,6 @@
 # Zakres docelowy i kolejność portów
 
-[Start](../README.md) · [Archiwum](archiwum.md) · [Plan pierwszego wydania](plan.md)
+[Start](../README.md) · [Archiwum](archiwum.md) · [Plan pierwszego wydania](droga-do-1.0.md)
 
 ## Po co rozwijać pełny zestaw
 

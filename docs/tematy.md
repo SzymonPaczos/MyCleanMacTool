@@ -1,6 +1,6 @@
 # Stan projektu i priorytety
 
-[Uruchomienie](../README.md) · [Plan weryfikacji](plan.md) · [GitHub Issues](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
+[Uruchomienie](../README.md) · [Plan funkcji i prac](droga-do-1.0.md) · [Plan weryfikacji](plan.md) · [GitHub Issues](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
 **[0.9.0](https://github.com/SzymonPaczos/MyCleanMacTool/commit/3aef4fb) · macOS 14+ · wersja testowa**
 
@@ -8,10 +8,15 @@ Weryfikacja lokalna obejmuje 91 testów Swift, 10 testów ścieżek UX, 5 testó
 
 **Ile miejsca można odzyskać i na czym?** W Auto Care użytkownik uruchamia skan, odczytuje szacunek i otwiera największą kategorię lub ranking folderów. Widok **Zajętość dysku** odpowiada na drugie pytanie o to, co zmieniło się między pomiarami, np. po instalacji zależności i kompilacji projektu.
 
-## Najbliższe decyzje
+## Najbliższe prace
 
-1. **Nawigacja według miejsc.** Porównać [wariant z Auto Care, Makiem, iCloud Drive i dyskami](nawigacja.md#nawigacja-według-miejsc) z obecnymi dziesięcioma zakładkami. Sprawdzić odnajdywanie Projektów i Autostartu. Układ 0.9.0 pozostaje bez zmian podczas oceny.
-2. **Zakres 1.0.** [Propozycja kolejności prac i prób odbiorowych](droga-do-1.0.md) prowadzi od oszacowania miejsca do potwierdzonego wyboru i ponownego pomiaru. Najpierw przygotować plan Auto Care bez zmiany plików. [Porównanie z CleanMyMac](porownanie-cleanmymac.md) oddziela braki od funkcji odłożonych na później.
+[Plan do 1.0](droga-do-1.0.md) uwzględnia [recenzję pierwszego szkicu przez Claude Fable 5.2](droga-do-1.0.md#wnioski-z-recenzji-planu). Odbiór wymaga osobnego sprawdzenia czasu i skutków działania na Macu. Sam rozmiar pozycji w Koszu nie dowodzi wzrostu wolnego miejsca.
+
+1. **Eksperymenty 0A i 3A.** Na odizolowanych danych porównać trzy pomiary wolumenu i sprawdzić, czy da się potwierdzić pochodzenie wszystkich plików w jednym katalogu produktów SwiftPM. [Próby 32–42](plan.md#pierwsze-porządki-w-auto-care) opisują oczekiwane zachowanie. Operacje na plikach pozostają wyłączone.
+2. **Równolegle 1A, 2A i 2B.** Porównać [wariant z miejscami](nawigacja.md#jak-sprawdzić-wariant-przed-wdrożeniem) z obecnym układem, sprawdzić granice odczytu i zebrać pomiary bazowe monitoringu. Zachować ścieżkę 0.9.0 na czas prób.
+3. **Pierwsza demonstracja.** Pokazać wynik testu nawigacji, zgodność listy z regułą i różnicę między przeniesieniem a zmianą wolnego miejsca. Kolejny krok to plan z pustym wyborem i podglądem bez zmiany plików.
+
+[Pomiar efektu #8](https://github.com/SzymonPaczos/MyCleanMacTool/issues/8) · [Próba menu #9](https://github.com/SzymonPaczos/MyCleanMacTool/issues/9) · [Plan SwiftPM #10](https://github.com/SzymonPaczos/MyCleanMacTool/issues/10) · [Przywracanie #11](https://github.com/SzymonPaczos/MyCleanMacTool/issues/11)
 
 ## Co działa i jak to sprawdzić
 
