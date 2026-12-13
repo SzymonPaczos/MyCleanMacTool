@@ -7,8 +7,8 @@
 <key>CFBundleName</key><string>@NAME@</string>
 <key>CFBundleDisplayName</key><string>@NAME@</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
-<key>CFBundleShortVersionString</key><string>0.12.0</string>
-<key>CFBundleVersion</key><string>15</string>
+<key>CFBundleShortVersionString</key><string>0.13.0</string>
+<key>CFBundleVersion</key><string>16</string>
 <key>NSAppleMusicUsageDescription</key><string>Odczyt rozmiarów plików multimedialnych w wybranym zakresie. Możesz odmówić i zachować pozostałe pomiary.</string>
 <key>NSPhotoLibraryUsageDescription</key><string>Policzymy zdjęcia widoczne w bibliotece na Twoje żądanie. Aplikacja nie zmienia zdjęć.</string>
 <key>NSNetworkVolumesUsageDescription</key><string>Sprawdzenie odczytu i rozmiarów plików w wybranym folderze sieciowym.</string>

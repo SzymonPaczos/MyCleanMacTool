@@ -166,6 +166,30 @@ class UXFlowsTest(unittest.TestCase):
             cell = ux_flows.path_cell(current["paths"], name, costs)
             self.assertTrue(cell.startswith(f"**{count}**"))
 
+    def test_cleanup_requires_explicit_confirmation_for_both_directions(self):
+        ux_flows.generate(ux_flows.DOCS, check=True, cleanup=True)
+        data = json.loads((ux_flows.DOCS / "porzadki-przejscia.json").read_text(encoding="utf-8"))
+        product = data["products"][0]
+        paths = product["paths"]
+        costs = ux_flows.graph(product, data["scenarios"])
+        self.assertEqual(paths.keys(), data["scenarios"].keys())
+        for confirm, operation in [("I", "J"), ("M", "N")]:
+            incoming = {start: cost for (start, end), cost in costs.items() if end == operation}
+            self.assertEqual(incoming, {confirm: 1})
+        for scenario in ("open", "empty", "blocked", "cancelCheck", "clear", "cancel",
+                         "openHistory", "cancelRestore"):
+            self.assertTrue({"J", "N"}.isdisjoint(paths[scenario]))
+        self.assertEqual(paths["clear"][-1], "E")
+        self.assertEqual(paths["cancel"][-1], "H")
+        for name, count in {"open": 1, "manual": 5, "background": 1, "move": 4,
+                            "cancel": 4, "interrupt": 1, "moveError": 4, "openHistory": 1,
+                            "restore": 2, "restoreAfterRestart": 3, "collision": 2,
+                            "finderHelp": 1}.items():
+            with self.subTest(scenario=name):
+                self.assertTrue(ux_flows.path_cell(paths, name, costs).startswith(f"**{count}**"))
+        with self.assertRaises(ValueError):
+            ux_flows.options(False, False, advisor=True, cleanup=True)
+
     def test_split_maps_show_each_edge_once_and_keep_shared_destinations(self):
         self.product.update(choices=["B"], zones={"Start": ["A"], "Wynik": ["B", "C"]},
                             splitByZone=True)

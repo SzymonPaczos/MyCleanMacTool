@@ -83,6 +83,25 @@ struct RecoveryScreen: View {
       if let result, let snapshot {
         VStack(alignment: .leading, spacing: 20) {
           resultHeader(result, sample: snapshot.sample)
+          if groups.contains(where: { $0.id == RecoveryIndex.npmTitle }) {
+            HStack(spacing: 16) {
+              VStack(alignment: .leading, spacing: 4) {
+                Text("Pamięć podręczna npm").font(face(15, .semibold))
+                Text("Sprawdź pliki i wybierz, które przenieść do Kosza.")
+                  .font(face(13)).foregroundStyle(CarePalette.secondary)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
+              Spacer(minLength: 4)
+              Button {
+                m.cleanupSheet = .files
+              } label: {
+                Label("Posprzątaj npm…", systemImage: "trash")
+              }.buttonStyle(Action(prominent: true)).disabled(m.running != nil)
+                .help(
+                  m.running == nil
+                    ? "Sprawdź zawartość pamięci npm" : "Zaczekaj na zakończenie skanu")
+            }.padding(.horizontal, 18).padding(.vertical, 16).box(CarePalette.tile, radius: 14)
+          }
           if let notice { message(notice) }
           if !groups.isEmpty {
             VStack(spacing: 0) {

@@ -315,6 +315,10 @@ struct Shell: View {
       if !m.isPreview && driveFixtures == nil { drives.start() }
       if let report = m.explorer { workspace.remember(report) }
     }
+    .sheet(item: $m.cleanupSheet, onDismiss: { m.cleanup.close(m) }) { mode in
+      NPMCleanupPanel(cleanup: m.cleanup, showHistory: mode == .history)
+        .environmentObject(m)
+    }
     .sheet(isPresented: $m.showAdvisor) {
       AdvisorPanel(session: m.advisor) { target in
         selection = nil
@@ -534,16 +538,24 @@ struct Shell: View {
       Spacer(minLength: 8)
       if let job = m.running, !(page == .overview && m.careStage == .scanning) {
         activity(job)
-      } else if page == .overview || page == .startup {
+      } else if page == .overview {
+        Button {
+          selection = nil
+          m.cleanupSheet = .history
+        } label: {
+          Label("Historia porządków", systemImage: "clock.arrow.circlepath")
+            .font(face(13, .medium)).foregroundStyle(Color.actionTint)
+        }.buttonStyle(.plain).fixedSize()
+          .help("Przywróć wcześniej przeniesione pliki npm")
+      } else if page == .startup {
         Label(
-          page == .overview ? "Tylko odczyt" : "Bez zmian w systemie",
+          "Bez zmian w systemie",
           systemImage: "checkmark.shield"
         )
         .font(face(11, .medium)).foregroundStyle(Color.adaptive(0x047857, 0x80E7C3))
         .padding(.horizontal, 10).padding(.vertical, 4)
         .background(Color.adaptive(0xD1FAE5, 0x113B34), in: Capsule())
-        .help(
-          page == .overview ? "Skan nie zmienia plików." : "Nazwy są zapisywane tylko w aplikacji.")
+        .help("Nazwy są zapisywane tylko w aplikacji.")
       } else if page == .usage || page == .diagnostics {
         Label(
           m.recording ? "Monitoring aktywny" : "Monitoring wstrzymany",

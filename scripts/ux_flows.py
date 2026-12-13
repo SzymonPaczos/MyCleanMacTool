@@ -119,9 +119,11 @@ def section(product, costs):
     ))
 
 
-def options(startup, places, advisor=False):
-    if sum((startup, places, advisor)) > 1:
+def options(startup, places, advisor=False, cleanup=False):
+    if sum((startup, places, advisor, cleanup)) > 1:
         raise ValueError("Wybierz jedną mapę UX")
+    if cleanup:
+        return "porzadki-przejscia", " --cleanup"
     if advisor:
         return "analizy-przejscia", " --advisor"
     if places:
@@ -129,7 +131,13 @@ def options(startup, places, advisor=False):
     return ("autostart-przejscia", " --startup") if startup else ("przejscia", "")
 
 
-def introduction(data, startup, places, advisor=False):
+def introduction(data, startup, places, advisor=False, cleanup=False):
+    if cleanup:
+        return [
+            "# Od wyniku Auto Care do Kosza i z powrotem", "",
+            "[Mapa skanowania](przejscia.md) · [Próby porządków](plan.md#pierwsze-porządki-w-auto-care)",
+            "", data["method"], "",
+        ]
     if advisor:
         return [
             "# Od skanu do zapisanej oceny", "",
@@ -166,18 +174,18 @@ def introduction(data, startup, places, advisor=False):
     ]
 
 
-def render(data, startup=False, places=False, advisor=False):
+def render(data, startup=False, places=False, advisor=False, cleanup=False):
     scenarios = data["scenarios"]
     products = [(product, graph(product, scenarios)) for product in data["products"]]
     if not products or not scenarios:
         raise ValueError("Brak produktów lub scenariuszy")
-    lines = introduction(data, startup, places, advisor)
+    lines = introduction(data, startup, places, advisor, cleanup)
     rows = ([label, *(path_cell(p["paths"], key, costs) for p, costs in products)]
             for key, label in scenarios.items())
     lines.extend(table(["Scenariusz", *(p["name"] for p, _ in products)], rows))
     for product, costs in products:
         lines.extend(section(product, costs))
-    stem, flag = options(startup, places, advisor)
+    stem, flag = options(startup, places, advisor, cleanup)
     source = stem + ".json"
     command = "python3 -B scripts/ux_flows.py" + flag
     lines.extend((
@@ -191,11 +199,12 @@ def render(data, startup=False, places=False, advisor=False):
     return "\n".join(lines)
 
 
-def generate(directory, check, startup=False, places=False, advisor=False):
-    stem, flag = options(startup, places, advisor)
+def generate(directory, check, startup=False, places=False, advisor=False, cleanup=False):
+    stem, flag = options(startup, places, advisor, cleanup)
     source = directory / (stem + ".json")
     target = directory / (stem + ".md")
-    content = render(json.loads(source.read_text(encoding="utf-8")), startup=startup, places=places, advisor=advisor)
+    content = render(json.loads(source.read_text(encoding="utf-8")), startup=startup,
+                     places=places, advisor=advisor, cleanup=cleanup)
     if check:
         if not target.is_file() or target.read_bytes() != content.encode("utf-8"):
             raise ValueError(f"Odśwież docs/{target.name} poleceniem python3 -B scripts/ux_flows.py{flag}")
@@ -209,9 +218,11 @@ if __name__ == "__main__":
     modes.add_argument("--places", action="store_true", help="Porównaj układy paska bocznego")
     modes.add_argument("--startup", action="store_true", help="Wybierz osobną mapę Autostartu")
     modes.add_argument("--advisor", action="store_true", help="Porównaj analizę skanów")
+    modes.add_argument("--cleanup", action="store_true", help="Sprawdź porządki npm i przywracanie")
     parser.add_argument("--check", action="store_true", help="Sprawdź zgodność bez zapisu")
     try:
         args = parser.parse_args()
-        generate(DOCS, args.check, startup=args.startup, places=args.places, advisor=args.advisor)
+        generate(DOCS, args.check, startup=args.startup, places=args.places,
+                 advisor=args.advisor, cleanup=args.cleanup)
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         sys.exit(f"Błąd grafu UX: {error}")

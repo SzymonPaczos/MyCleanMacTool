@@ -2,7 +2,7 @@
 
 **Ile miejsca można odzyskać na Macu?** MyCleanMacTool pokazuje, ile zajmują pamięci podręczne i pliki kompilacji. Osobny wykres pomaga sprawdzić, co zmieniło się od ostatniej instalacji zależności lub kompilacji projektu.
 
-**0.12.0 · Build 15 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Skan działa lokalnie. Podsumowanie można udostępnić asystentowi. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
+**0.13.0 · Build 16 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Skan działa lokalnie. Podsumowanie można udostępnić asystentowi. Po potwierdzeniu można przenieść wybrane pliki pamięci npm do Kosza i przywrócić je z historii.
 
 [Stan prac](docs/tematy.md) · [Wyniki CI](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) · [Scenariusze testowe](docs/plan.md) · [Zgłoszenia na GitHubie](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
@@ -38,13 +38,19 @@ open .build/MyCleanMacTool.app
 
 Podczas pracy aplikacji pomiar wolumenu odbywa się co minutę, a skan folderów domyślnie co 15 minut. Zamknięcie okna pozostawia aplikację na pasku menu. Monitoring można wstrzymać lub zakończyć aplikację.
 
-## Analiza skanu i pierwsze porządki
+## Porządkowanie pamięci npm
+
+Po zakończeniu instalacji npm wybierz **Auto Care → Posprzątaj npm…**. Zaznacz zweryfikowane pliki, kliknij **Przenieś do Kosza…** i sprawdź listę przed potwierdzeniem. Kolejna instalacja może wymagać internetu. Aplikacja nie opróżnia Kosza. Osobno pokazuje rozmiar przeniesionych plików i zmianę wolnego miejsca.
+
+Aby cofnąć operację, wybierz **Auto Care → Historia porządków → Przywróć…**. Pliki muszą być nadal dostępne. [Zakres i ograniczenia](docs/porzadki-npm.md) · [Mapa przejść](docs/porzadki-przejscia.md)
+
+## Analiza skanu i sprawdzanie projektów
 
 **Asystent → Analizy** (⇧⌘J) pokazuje zapisane oceny. Wybierz **Analizuj każdy skan…** i potwierdź, aby Codex CLI zalogowany do ChatGPT analizował ostatni dostępny wynik oraz każdy kolejny skan folderów. Analiza działa w tle także po zamknięciu okna. Po ponownym uruchomieniu aplikacja wznawia pracę w tym samym zakresie. Każda ocena zużywa limit konta. Możesz zatrzymać analizy, zachowując wyniki. [Zakres danych i sterowanie](docs/agenci.md#asystent-skanu)
 
 W **Rozmowie** możesz zadać pojedyncze pytanie i podejrzeć jego treść. Działa też ręczne kopiowanie raportu dla innego agenta. [Plan porównania małych modeli lokalnych](docs/ocena-modeli.md) obejmuje siedem fikcyjnych przypadków.
 
-W **Auto Care → Pliki kompilacji Swift** kliknij **Sprawdź przed porządkami** przy lokalnym katalogu `.build`. Zobaczysz powody, dla których warto go zachować. Ręcznie dodany plik może wyglądać jak produkt kompilacji. Sprawdzenie działa bez AI. Przenoszenie do Kosza pozostaje wyłączone. [Próba pomiaru i przywracania](docs/proba-pomiaru.md) korzysta z oddzielnych danych testowych.
+W **Auto Care → Pliki kompilacji Swift** kliknij **Sprawdź przed porządkami** przy lokalnym katalogu `.build`. Zobaczysz powody, dla których warto go zachować. Ręcznie dodany plik może wyglądać jak produkt kompilacji. Sprawdzenie działa bez AI. Przenoszenie produktów SwiftPM do Kosza pozostaje wyłączone. [Próba pomiaru i przywracania](docs/proba-pomiaru.md) korzysta z oddzielnych danych testowych.
 
 ## Jak czytać wyniki
 
@@ -70,6 +76,7 @@ W **Autostarcie** naciśnij **⌘F** i wyszukaj program lub identyfikator. Zobac
 - **Sprawdzanie dostępu.** Przewodnik obejmuje 14 zakresów. Udany test potwierdza odczyt konkretnego folderu w chwili próby. Podfoldery mogą mieć inne ograniczenia. Po odmowie lub zniknięciu katalogu automatyczne próby odczytu tego zakresu zostają wstrzymane. Po zmianie podpisu aplikacji trzeba ponownie potwierdzić włączone zakresy.
 - **Zdjęcia.** Dostęp PhotoKit jest niezależny od folderu Obrazy. Liczenie widocznych zdjęć jest opcjonalne. Monitoring pomija pakiety `.photoslibrary`.
 - **Historia.** Lokalna baza `~/Library/Application Support/MyCleanMacTool/measurements.sqlite` przechowuje pomiary dysku przez 90 dni i skany folderów przez 8 dni. Zapis obejmuje ścieżki do 100 największych pozycji na folder, do 30 na kategorię narzędzi oraz przykłady błędów. Opcjonalne zestawienia i oceny pozostają w tej samej bazie do wyczyszczenia ich w panelu asystenta lub usunięcia całej historii w ustawieniach.
+- **Dziennik porządków.** Spisy plików przechowywane w `~/Library/Application Support/MyCleanMacTool/npm-trash` umożliwiają przywracanie po zamknięciu aplikacji. Czyszczenie historii pomiarów zachowuje dziennik.
 - **Archiwum zewnętrzne.** Aplikacja proponuje grupowanie według rozszerzeń, do 100 000 pozycji na plan. Eksport JSON zachowuje także odznaczone pozycje i przyczyny pominięcia. Zawiera nazwy i ścieżki plików. Zapisz go poza źródłem na wolumenie domowym.
 
 ## Architektura
@@ -99,6 +106,8 @@ python3 -B tests/test_ux_flows.py
 python3 -B scripts/ux_flows.py --check
 python3 -B scripts/ux_flows.py --startup --check
 python3 -B scripts/ux_flows.py --places --check
+python3 -B scripts/ux_flows.py --advisor --check
+python3 -B scripts/ux_flows.py --cleanup --check
 ```
 
 [Testy Swift](tests/MyCleanMacToolTests) obejmują m.in. porównywalność skanów, ponowne otwarcie bazy, dowiązania, zagnieżdżone zależności, utratę dostępu i plan archiwum. Wykorzystują katalogi tymczasowe i odczyt rzeczywistej pojemności wolumenu. Zachowanie systemowych okien zgód wymaga osobnej [próby na macOS](docs/plan.md#próby-ręczne-na-macos).

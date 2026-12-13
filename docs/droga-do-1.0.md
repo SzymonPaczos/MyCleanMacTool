@@ -8,6 +8,8 @@
 
 **Postęp po 0.9.0.** W wersji 0.10.0 testujemy [oba układy nawigacji](nawigacja.md) w aplikacji. Etap 1A czeka na porównanie z użytkownikami. Część techniczną 1B udostępniliśmy wcześniej, żeby można było sprawdzić przejścia bezpośrednio w SwiftUI. Decyzja o docelowym układzie pozostaje otwarta.
 
+**Pierwsza operacja w 0.13.0.** [Pamięć npm](porzadki-npm.md) pozwala sprawdzić zawartość każdego pliku na podstawie SHA-512. Pilotaż obejmuje ręczny wybór, potwierdzenie, przeniesienie do Kosza, bilans i cofnięcie. SwiftPM pozostaje w podglądzie po próbie, w której reguła oparta na nazwie zakwalifikowała też ręcznie dodane pliki. Kryteria wydania 1.0 pozostają otwarte.
+
 **Od czego zaczynamy.** Na izolowanym koncie porównać wolne miejsce przed operacją, po przeniesieniu i po późniejszej zmianie zawartości Kosza poza aplikacją. Równolegle sprawdzić, czy da się bezpiecznie rozpoznać choć jeden katalog produktów. Jeżeli któryś eksperyment podważy założenia, zmienić zakres przed rozwijaniem interfejsu operacji.
 
 ## Jak powinien wyglądać jeden pełny przebieg

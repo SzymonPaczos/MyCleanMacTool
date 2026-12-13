@@ -84,6 +84,8 @@ struct WatchFailures {
 @MainActor
 final class Monitor: ObservableObject {
   let advisor: AdvisorSession
+  let cleanup: NPMCleanup
+  @Published var cleanupSheet: CleanupSheet?
   @Published var showAdvisor = false
   @Published var configured = false
   @Published var recording = false
@@ -123,7 +125,11 @@ final class Monitor: ObservableObject {
   static let home = FileManager.default.homeDirectoryForCurrentUser.path
 
   // Isolated state for tests. No timer, automatic startup scan or user database.
-  init(previewPreferences: UserDefaults, home: String, advisor: AdvisorSession? = nil) {
+  init(
+    previewPreferences: UserDefaults, home: String, advisor: AdvisorSession? = nil,
+    cleanup: NPMCleanup? = nil
+  ) {
+    self.cleanup = cleanup ?? NPMCleanup(home: URL(fileURLWithPath: home), trash: nil)
     self.advisor =
       advisor ?? AdvisorSession(send: { _ in throw AdvisorClient.Failure.missing("Codex") })
     isPreview = true
@@ -144,6 +150,10 @@ final class Monitor: ObservableObject {
       ? FileManager.default.temporaryDirectory.appendingPathComponent("MyCleanPreview")
       : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("MyCleanMacTool")
+    let home = URL(fileURLWithPath: Self.home, isDirectory: true)
+    let target = NPMTrash(
+      home: home, directory: folder.appendingPathComponent("npm-trash", isDirectory: true))
+    cleanup = NPMCleanup(home: home, trash: Self.isQA ? nil : target)
     if !prefs.bool(forKey: "configured") {
       prefs.set([Self.home], forKey: "roots")
       prefs.set(true, forKey: "recording")
@@ -263,6 +273,7 @@ final class Monitor: ObservableObject {
 
   func scopeChanged() {
     advisor.scopeChanged()
+    cleanup.cancel()
     clearCloudIfNeeded()
     if running == .watch { cancel() }
     recoveryError = recoveryScanning ? Self.changedScope : nil
@@ -271,8 +282,18 @@ final class Monitor: ObservableObject {
   }
   private static let changedScope = "Zakres pomiarów się zmienił. Uruchom skan ponownie."
 
+  func refreshAfterCleanup() {
+    guard !isPreview, !Self.isQA else { return }
+    // Refresh on dismissal so the previous estimate is not presented as the outcome.
+    if running == nil, !paths.isEmpty {
+      scan(.watch, roots: paths, automatic: true)
+    } else {
+      due = .distantPast
+    }
+  }
+
   func scanForRecovery() {
-    guard !recoveryScanning else { return }
+    guard !recoveryScanning, cleanupSheet == nil, !cleanup.busy else { return }
     guard running == nil || (running == .watch && scanID != nil) else {
       recoveryError = "Zaczekaj na zakończenie bieżącego skanu."
       return
@@ -294,7 +315,7 @@ final class Monitor: ObservableObject {
   }
 
   func scan(_ job: Job, roots: [String], automatic: Bool = false, expectedVolume: String? = nil) {
-    guard running == nil, !roots.isEmpty else { return }
+    guard running == nil, !roots.isEmpty, cleanupSheet == nil, !cleanup.busy else { return }
     if job == .cloud {
       guard access.scope.enabled.contains(.icloud),
         roots == [CloudSpace.drive(in: access.scope.home)]

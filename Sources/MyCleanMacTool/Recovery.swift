@@ -73,6 +73,7 @@ extension Snapshot {
 // Only receives metadata already visited in the watch scan. No probes or second file walk.
 struct RecoveryIndex {
   static let swiftTitle = Kind.swift.rawValue
+  static let npmTitle = Kind.npm.rawValue
   private enum Kind: String {
     case npm = "Pamięć podręczna npm"
     case pip = "Pamięć podręczna pip"

@@ -26,5 +26,7 @@ jobs:
           python3 -B scripts/ux_flows.py --check
           python3 -B scripts/ux_flows.py --startup --check
           python3 -B scripts/ux_flows.py --places --check
+          python3 -B scripts/ux_flows.py --advisor --check
+          python3 -B scripts/ux_flows.py --cleanup --check
       - name: Build and verify signed app
         run: ./scripts/build.sh release

@@ -8,6 +8,7 @@ Polecenie `swift test` uruchamia testy pakietu. Pojedynczy zestaw można wybrać
 
 | Obszar | Testy | Co można sprawdzić |
 |---|---|---|
+| [Porządki npm](porzadki-npm.md) | [Spis](../tests/MyCleanMacToolTests/NPMCacheTests.swift), [wybór](../tests/MyCleanMacToolTests/NPMSelectionTests.swift), [koordynacja](../tests/MyCleanMacToolTests/NPMCleanupTests.swift), [Kosz](../tests/MyCleanMacToolTests/NPMTrashTests.swift) | SHA-512, podmiany, blokady, pomiar, przerwanie, konflikt i odtworzenie z dziennika. |
 | Skan miejsca do odzyskania | [RecoveryTests](../tests/MyCleanMacToolTests/RecoveryTests.swift), [RecoveryScanTests](../tests/MyCleanMacToolTests/RecoveryScanTests.swift) | Rozpoznawanie źródeł, ochrona plików, zagnieżdżenia, brak uprawnień, stare odczyty, anulowanie i dołączenie do skanu w tle. |
 | [Dostępy #3](https://github.com/SzymonPaczos/MyCleanMacTool/issues/3) | [Zakres](../tests/MyCleanMacToolTests/AccessTests.swift), [przewodnik](../tests/MyCleanMacToolTests/AccessGuideTests.swift), [zmiany dostępu](../tests/MyCleanMacToolTests/AccessLifecycleTests.swift) | Wykluczenia w drzewie testowym, trwałość wyboru, utrata dostępu i jednokrotne ponowienie próby po powrocie z ustawień. |
 | [Historia #4](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) i [bilans #5](https://github.com/SzymonPaczos/MyCleanMacTool/issues/5) | [StorageTests](../tests/MyCleanMacToolTests/StorageTests.swift), [DiskChangesTests](../tests/MyCleanMacToolTests/DiskChangesTests.swift) | Pojemność wolumenu, ponowne otwarcie SQLite, usuwanie starych próbek, dowiązania, przerwy w pomiarach i porównywalność zakresów. |
@@ -109,6 +110,8 @@ Obecny zakres obejmuje lokalne foldery na macOS. [Prototyp wymiany notatek](agen
 | 31 | Odłączenie nośnika w trakcie analizy i podłączenie innego o tej samej nazwie | Raport częściowy, bez automatycznego wznowienia na innym nośniku. |
 
 ## Pierwsze porządki w Auto Care
+
+[Pilotaż pamięci npm w 0.13.0](porzadki-npm.md#weryfikacja) obejmuje także dwie próby przenoszenia i przywracania na osobnym wolumenie APFS. Dalsza próba na koncie testowym powinna objąć odmowę dostępu do Kosza, ręczne odłożenie folderu w Finderze i wznowienie po restarcie Maca. [Mapa decyzji](porzadki-przejscia.md) obejmuje pomyślne i przerwane operacje.
 
 Próby dla [propozycji 1.0](droga-do-1.0.md) dotyczą wyłącznie symulacji i tymczasowych projektów na izolowanym koncie testowym. Wersja 0.9.0 działa w trybie podglądu. Aplikacja nie opróżnia Kosza.
 
