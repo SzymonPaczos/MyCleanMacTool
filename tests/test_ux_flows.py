@@ -192,10 +192,15 @@ class UXFlowsTest(unittest.TestCase):
 
     def test_developer_mode_needs_review_then_user_confirmation_for_each_operation(self):
         data = json.loads((ux_flows.DOCS / "porzadki-przejscia.json").read_text(encoding="utf-8"))
-        normal, reviewed = data["products"]
+        normal, first_review, with_journal = data["products"]
+        for reviewed in (first_review, with_journal):
+            with self.subTest(version=reviewed["name"]):
+                self.check_reviewed_cleanup(data["scenarios"], normal, first_review, reviewed)
+
+    def check_reviewed_cleanup(self, scenarios, normal, first_review, reviewed):
         paths = reviewed["paths"]
-        self.assertEqual(paths.keys(), data["scenarios"].keys())
-        costs = ux_flows.graph(reviewed, data["scenarios"])
+        self.assertEqual(paths.keys(), scenarios.keys())
+        costs = ux_flows.graph(reviewed, scenarios)
         for preview, operation, back in [("I", "J", "H"), ("M", "N", "L")]:
             pending, approved, denied, failed = [preview + str(i) for i in range(1, 5)]
             for target, required in [(pending, {preview: 1, failed: 1}),
@@ -207,7 +212,7 @@ class UXFlowsTest(unittest.TestCase):
             self.assertEqual({end for start, end in costs if start == denied}, {back})
             self.assertEqual({end for start, end in costs if start == failed}, {back, pending})
         for key, route in paths.items():
-            if normal["paths"][key] is None:
+            if normal["paths"][key] is None and first_review["paths"][key] is not None:
                 self.assertTrue({"J", "N"}.isdisjoint(route), key)
         for name, count in {"enableReview": 2, "disableReview": 2, "move": 5, "manual": 6,
                             "restore": 3, "restoreAfterRestart": 4, "denyMove": 2, "denyRestore": 2,
@@ -216,6 +221,62 @@ class UXFlowsTest(unittest.TestCase):
                             "cancelApprovedRestore": 2}.items():
             with self.subTest(scenario=name):
                 self.assertTrue(ux_flows.path_cell(paths, name, costs).startswith(f"**{count}**"))
+
+    def test_cleanup_category_switch_and_missing_access_do_not_reuse_selection(self):
+        data = json.loads((ux_flows.DOCS / "porzadki-przejscia.json").read_text(encoding="utf-8"))
+        normal, reviewed, current = data["products"]
+        paths = current["paths"]
+        costs = ux_flows.graph(current, data["scenarios"])
+        self.assertEqual([sum(p is not None for p in v["paths"].values()) for v in data["products"]],
+                         [19, 29, 48])
+        for key, path in paths.items():
+            self.assertIsNotNone(path, key)
+            if reviewed["paths"][key] is None:
+                self.assertIsNone(normal["paths"][key], key)
+            else:
+                self.assertEqual(path, reviewed["paths"][key], key)
+        self.assertEqual(paths["switchCategory"], ["H", "W1", "E"])
+        self.assertEqual(paths["decisionsBack"], ["H", "X", "D", "E"])
+        self.assertEqual({end for start, end in costs if start == "W2"}, {"W1", "W4"})
+        self.assertEqual({end for start, end in costs if start == "W3"}, {"W4"})
+        for key, count in {"yarnDetails": 2, "switchCategory": 1, "pipAccess": 2,
+                           "pipAlternative": 1, "restorePipAccess": 2, "decisionsBack": 2}.items():
+            with self.subTest(scenario=key):
+                self.assertTrue({"I", "M", "J", "N"}.isdisjoint(paths[key]))
+                self.assertTrue(ux_flows.path_cell(paths, key, costs).startswith(f"**{count}**"))
+
+    def test_yarn_move_requires_acknowledgement_before_requesting_review(self):
+        data = json.loads((ux_flows.DOCS / "porzadki-przejscia.json").read_text(encoding="utf-8"))
+        current = data["products"][-1]
+        paths = current["paths"]
+        costs = ux_flows.graph(current, data["scenarios"])
+        self.assertEqual(paths["moveYarn"], paths["yarnDetails"] + ["H", "IY"] +
+                         ["I", "I1", "I2", "J", "L"])
+        self.assertEqual({end for start, end in costs if start == "IY"}, {"I", "H"})
+        self.assertEqual(costs["IY", "I"], 1)
+        self.assertTrue(ux_flows.path_cell(paths, "moveYarn", costs).startswith("**7**"))
+        self.assertEqual([key for key, route in paths.items() if "IY" in route], ["moveYarn"])
+
+    def test_decisions_separate_approval_from_outcome_and_protect_restore_history(self):
+        data = json.loads((ux_flows.DOCS / "porzadki-przejscia.json").read_text(encoding="utf-8"))
+        current = data["products"][-1]
+        paths = current["paths"]
+        costs = ux_flows.graph(current, data["scenarios"])
+        self.assertEqual(paths["openDecisions"], ["A", "L", "X"])
+        self.assertEqual(paths["clearThenHistory"], ["X", "X2", "X1", "L"])
+        self.assertNotIn(("X", "X1"), costs)
+        self.assertEqual(costs["X", "X2"], 1)
+        self.assertEqual(costs["X2", "X1"], 1)
+        self.assertEqual(paths["abandonedDecision"][:3], paths["movedDecision"][:3])
+        for key, count in {"openDecisions": 2, "emptyDecisions": 2, "declinedDecision": 3,
+                           "abandonedDecision": 3, "cancelledDecision": 2, "failedDecision": 3,
+                           "movedDecision": 3, "restoredDecision": 3, "clearDecisions": 2,
+                           "cancelClearDecisions": 2, "clearThenHistory": 3,
+                           "clearDecisionsError": 3}.items():
+            with self.subTest(scenario=key):
+                expected = {"movedDecision": {"J"}, "restoredDecision": {"N"}}.get(key, set())
+                self.assertEqual({"J", "N"}.intersection(paths[key]), expected)
+                self.assertTrue(ux_flows.path_cell(paths, key, costs).startswith(f"**{count}**"))
 
     def test_split_maps_show_each_edge_once_and_keep_shared_destinations(self):
         self.product.update(choices=["B"], zones={"Start": ["A"], "Wynik": ["B", "C"]},

@@ -20,7 +20,8 @@ struct TrashReceipt: Identifiable, Codable, Equatable, Sendable {
   fileprivate var note: String?
 
   var lookupName: String { trashName ?? folder }
-  var folder: String { "MyCleanMacTool-npm-" + id.uuidString }
+  var category: CleanupCategory { blobs.first?.category ?? .npm }
+  var folder: String { "MyCleanMacTool-" + category.rawValue + "-" + id.uuidString }
   fileprivate var filename: String { id.uuidString + ".json" }
   fileprivate var total: Int64 { blobs.reduce(0) { $0 + $1.bytes } }
   var movedBytes: Int64 { trashName == nil ? 0 : total }
@@ -70,7 +71,7 @@ struct NPMTrash: Sendable {
     Problem("Kosz jest niedostępny. Nie można potwierdzić przeniesienia.")
   }
   private static var changed: Problem {
-    Problem("Pliki lub katalog pamięci npm uległy zmianie. Sprawdź je ponownie.")
+    Problem("Pliki lub katalog pamięci podręcznej uległy zmianie. Sprawdź je ponownie.")
   }
   private static var journalError: Problem {
     Problem("Nie można bezpiecznie odczytać lub zapisać dziennika porządków.")
@@ -102,7 +103,8 @@ struct NPMTrash: Sendable {
         throw Problem("Najpierw przywróć pliki z przerwanej operacji.")
       }
       let id = UUID()
-      let name = "MyCleanMacTool-npm-" + id.uuidString
+      let category = blobs[0].category
+      let name = "MyCleanMacTool-" + category.rawValue + "-" + id.uuidString
       guard mkdirat(root, name, 0o700) == 0 else { throw Self.journalError }
       let stage = openat(root, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
       guard stage >= 0 else { throw Self.journalError }
@@ -111,7 +113,7 @@ struct NPMTrash: Sendable {
       guard fstat(stage, &info) == 0, info.st_dev == blobs.first?.device else { throw Self.changed }
       let url = directory.appendingPathComponent(name, isDirectory: true)
       var receipt = TrashReceipt(
-        version: 1, id: id, date: Date(), device: info.st_dev,
+        version: category == .npm ? 1 : 2, id: id, date: Date(), device: info.st_dev,
         inode: info.st_ino, blobs: blobs)
       try save(receipt, root: root)
       var prepared = [NPMBlob]()
@@ -119,14 +121,14 @@ struct NPMTrash: Sendable {
         for blob in blobs {
           try Task.checkCancellation()
           try NPMCache.withVerifiedSource(blob, home: home) { parent, leaf in
-            try relocate(blob, from: parent, leaf, to: stage, blob.digest)
+            try relocate(blob, from: parent, leaf, to: stage, blob.stageName)
           }
           prepared.append(blob)
         }
         try Self.verifyFolder(receipt, url: url)
         let stamps = try blobs.map { blob in
           try NPMCache.withVerifiedMoved(
-            blob, at: url.appendingPathComponent(blob.digest, isDirectory: false)
+            blob, at: url.appendingPathComponent(blob.stageName, isDirectory: false)
           ) { fd, name in
             try Self.timestamp(blob, fd, name)
           }
@@ -136,9 +138,9 @@ struct NPMTrash: Sendable {
         try Task.checkCancellation()
         try Self.verifyFolder(receipt, url: url)
         let names = try FileManager.default.contentsOfDirectory(atPath: url.path)
-        guard Set(names) == Set(blobs.map(\.digest)) else { throw Self.changed }
+        guard Set(names) == Set(blobs.map(\.stageName)) else { throw Self.changed }
         for (blob, stamp) in zip(blobs, stamps) {
-          guard try Self.timestamp(blob, stage, blob.digest) == stamp else { throw Self.changed }
+          guard try Self.timestamp(blob, stage, blob.stageName) == stamp else { throw Self.changed }
         }
         try Self.verifyFolder(receipt, url: url)
         try Task.checkCancellation()
@@ -214,7 +216,7 @@ struct NPMTrash: Sendable {
       var todo = [NPMBlob]()
       for blob in current.blobs {
         try Task.checkCancellation()
-        let path = url.appendingPathComponent(blob.digest)
+        let path = url.appendingPathComponent(blob.stageName)
         var info = stat()
         if lstat(path.path, &info) != 0 {
           guard errno == ENOENT, alreadyRestored(blob) else { throw Self.changed }
@@ -256,7 +258,7 @@ struct NPMTrash: Sendable {
   }
 
   private func returnBlob(_ blob: NPMBlob, from url: URL, rollback: Bool) throws {
-    let file = url.appendingPathComponent(blob.digest, isDirectory: false)
+    let file = url.appendingPathComponent(blob.stageName, isDirectory: false)
     try NPMCache.withVerifiedMoved(blob, at: file, checkingCancellation: !rollback) { stage, name in
       try NPMCache.withOriginalParent(blob, home: home, checkingCancellation: !rollback) {
         parent, leaf in
@@ -301,7 +303,9 @@ struct NPMTrash: Sendable {
     var total: Int64 = 0
     guard !blobs.isEmpty else { return false }
     for blob in blobs {
-      guard !blob.relativePath.isEmpty, seen.insert(blob.digest).inserted, blob.bytes > 0,
+      guard blob.category == blobs.first?.category, !blob.relativePath.isEmpty,
+        NPMCache.isHex(blob.stageName, count: 128),
+        seen.insert(blob.stageName).inserted, blob.bytes > 0,
         blob.device == blobs.first?.device, total <= Int64.max - blob.bytes
       else { return false }
       total += blob.bytes
@@ -363,7 +367,8 @@ struct NPMTrash: Sendable {
       info.st_nlink == 1,
       let data = try? handle.readToEnd(),
       let receipt = try? JSONDecoder().decode(TrashReceipt.self, from: data),
-      receipt.version == 1, receipt.filename == url.lastPathComponent,
+      receipt.version == (receipt.category == .npm ? 1 : 2),
+      receipt.filename == url.lastPathComponent,
       Self.valid(receipt.blobs), receipt.blobs.first?.device == receipt.device,
       receipt.outstanding.map({ (0...receipt.total).contains($0) }) ?? true,
       receipt.trashName.map({ Self.validName($0, for: receipt) }) ?? true

@@ -36,16 +36,27 @@ Proces dostaje tekst przez standardowe wejście w pustym katalogu, z wyłączon�
 
 ## Ocena planu porządków
 
-Od 0.14.0 w **Ustawienia → Tryb deweloperski** można wybrać **Codex** albo **Claude**. Domyślna opcja **Wyłączona** zachowuje lokalną ścieżkę porządków. Ustawienie dotyczy przenoszenia pamięci npm do Kosza i przywracania z historii. Jest niezależne od analizy skanów. Nie obejmuje innych aplikacji, poleceń powłoki ani utrzymania wewnętrznych danych aplikacji.
+Od 0.14.0 w **Ustawienia → Tryb deweloperski** można wybrać **Codex** albo **Claude**. Domyślna opcja **Wyłączona** zachowuje lokalną ścieżkę porządków. Ustawienie dotyczy przenoszenia plików do Kosza i przywracania z historii. Od 0.15.0 obejmuje npm, pip i Yarn. Jest niezależne od analizy skanów. Nie obejmuje innych aplikacji, poleceń powłoki ani utrzymania wewnętrznych danych aplikacji.
 
-1. Na ekranie potwierdzenia wybierz **Pokaż dane**. [Zapytanie](../Sources/MyCleanMacTool/CleanupReview.swift) zawiera kierunek, kategorię npm, liczbę i rozmiar plików, rozmiar największego, stan przerwania i opis lokalnych kontroli. Przy przywracaniu liczba i maksimum dotyczą pierwotnej partii, a pozostały rozmiar pochodzi z dziennika. Ścieżki, skróty, nazwy plików, zawartość i rozmowy pozostają poza zapytaniem.
+1. Na ekranie potwierdzenia wybierz **Pokaż dane**. [Zapytanie](../Sources/MyCleanMacTool/CleanupReview.swift) zawiera kierunek, kategorię pamięci, liczbę i rozmiar plików, rozmiar największego, stan przerwania i opis lokalnych kontroli. Przy przywracaniu liczba i maksimum dotyczą pierwotnej partii, a pozostały rozmiar pochodzi z dziennika. Ścieżki, skróty, nazwy plików, zawartość i rozmowy pozostają poza zapytaniem.
 2. **Poproś o ocenę** uruchamia osobne wywołanie wybranego narzędzia. Każde może zużyć limit konta. Model ocenia ryzyko na podstawie podsumowania. Nie ma podglądu plików ani wiedzy, czy trwa instalacja. To osobne wywołanie bez historii otwartego czatu. Narzędzie może dodawać własne instrukcje i metadane.
 3. [Koordynator](../Sources/MyCleanMacTool/NPMCleanup.swift) akceptuje tylko ustalone kody odpowiedzi. Interfejs pokazuje ich znaczenie po polsku. Odmowa wstrzymuje operację. Po błędzie można użyć **Spróbuj ponownie**. **Anuluj** odrzuca ocenę i spóźnione odpowiedzi. Nie cofa wysłanego zapytania.
-4. Po zgodzie modelu nadal trzeba wybrać **Przenieś do Kosza** lub **Przywróć**. Aplikacja wiąże ocenę z konkretnymi plikami lub wpisem dziennika i zakresem. Sprawdza je lokalnie przed działaniem. Ocena jest jednorazowa i pozostaje tylko w pamięci. Awaryjne wycofywanie przygotowania jest częścią tej samej operacji. Po ponownym otwarciu planu trzeba poprosić o nową ocenę.
+4. Po zgodzie modelu nadal trzeba wybrać **Przenieś do Kosza** lub **Przywróć**. Aplikacja wiąże ocenę z konkretnymi plikami lub wpisem dziennika i zakresem. Sprawdza je lokalnie przed działaniem. Upoważnienie do potwierdzenia jest jednorazowe i pozostaje tylko w pamięci. Wynik recenzji trafia do osobnego dziennika. Awaryjne wycofywanie przygotowania jest częścią tej samej operacji. Po ponownym otwarciu planu trzeba poprosić o nową ocenę.
 
 **Wymagania.** Codex CLI korzysta z logowania przez ChatGPT, tak jak asystent skanu. [Klient Claude](../Sources/MyCleanMacTool/ClaudeReviewClient.swift) wymaga Claude Code z obsługą użytych flag oraz osobistego logowania Pro lub Max. Uruchamia proces bez dostępnych narzędzi wykonawczych, z wyłączonymi rozszerzeniami i zapisem sesji. Odmawia uruchomienia przy wykrytych lokalnych politykach administratora. Błąd nie powoduje przełączenia dostawcy. Jeśli przywracanie musi się odbyć bez sieci, zamknij podgląd, wyłącz ocenę w Ustawieniach i wróć do historii porządków.
 
 **Sprawdzenie.** Obaj klienci zwrócili prawidłowy kod dla fikcyjnego planu. [Testy operacji](../tests/MyCleanMacToolTests/NPMCleanupTests.swift) sprawdzają m.in. odmowę, anulowanie, ponowienie, wymaganie oddzielnych ocen, zamianę plików o jednakowej wielkości i zmianę treści po zgodzie. Testy automatyczne korzystają z atrap i tymczasowych katalogów.
+
+## Dziennik decyzji AI
+
+**Auto Care → Historia porządków → Decyzje AI** pokazuje od najnowszej do 200 ostatnich prób oceny. Każde ponowienie ma osobny wpis. Recenzje sprzed 0.15.0 nie były zapisywane. Zwykłe skany i porządki bez recenzji nie dodają wpisów.
+
+- **Ocena** pokazuje narzędzie, czas, kierunek, kategorię i rozmiar planu. Odmowa wskazuje jedną z trzech przyczyn przekazanych kodem przez model. Błąd odpowiedzi i anulowanie mają osobne oznaczenia.
+- **Wykonanie** pokazuje, czy operacja rozpoczęła się po zgodzie. Po wykonaniu można porównać liczbę przeniesionych bajtów ze zmianą wolnego miejsca. Na saldo mogą wpływać inne procesy. Przywracanie z historią AI ma własną ocenę i wynik.
+- **Przerwanie** nie uruchamia pracy ponownie. Po restarcie trwające zapytanie ma status przerwanego, zgoda bez rozpoczęcia pozostaje niewykorzystana, a niezakończona operacja ma wynik nieznany. Żeby sprawdzić pliki, użyj zakładki **Historia**.
+- **Prywatność**. [Dziennik](../Sources/MyCleanMacTool/DecisionJournal.swift) przechowuje podsumowanie liczbowe i ustalone stany w prywatnym pliku `~/Library/Application Support/MyCleanMacTool/ai-decisions/decisions.json`. Nie zawiera nazw pakietów, ścieżek, treści plików, pełnych odpowiedzi ani diagnostyki CLI. **Wyczyść dziennik…** wymaga potwierdzenia i zachowuje spisy przywracania. Czyszczenie historii pomiarów i analiz skanów nie czyści ocen porządków.
+
+Gdy nie uda się zapisać początku recenzji, aplikacja nie wyśle zapytania. Bez zapisu zgody i rozpoczęcia operacja pozostaje zablokowana. Gdy nie powiedzie się zapis końcowy, sprawdź stan w historii porządków. [Testy dziennika](../tests/MyCleanMacToolTests/DecisionJournalTests.swift) obejmują wznowienie, ograniczenie liczby wpisów i ochronę przed podmianą pliku.
 
 ## Prototyp wspólnych notatek
 

@@ -91,10 +91,12 @@ struct AutoCareInspector: View {
                 Text(short(row.entry.path)).font(face(13))
                   .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                   .help(row.entry.path)
-                if row.category == RecoveryIndex.npmTitle {
-                  Button("Posprzątaj npm…") {
+                if let cache = CleanupCategory.matching(row.category),
+                  cache.includesScanFolder(row.entry.path, home: model.access.home)
+                {
+                  Button("Posprzątaj \(cache.title)…") {
                     close()
-                    model.cleanupSheet = .files
+                    model.openCleanup(cache)
                   }.buttonStyle(.link).font(face(12)).padding(.top, 3)
                     .disabled(model.running != nil)
                 }

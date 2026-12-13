@@ -185,8 +185,8 @@ struct Preferences: View {
       }
       Text(
         m.cleanupReviewer == .off
-          ? "Wybierz asystenta, aby wymagać jego oceny przed przeniesieniem plików npm do Kosza i przywracaniem."
-          : "Przed przeniesieniem do Kosza lub przywróceniem plików npm poprosisz o ocenę planu. Bez zgody modelu operacja się zatrzyma. Ostatnie słowo należy do Ciebie."
+          ? "Wybierz asystenta, aby wymagać jego oceny przed przeniesieniem plików do Kosza i przywracaniem."
+          : "Po pozytywnej ocenie potwierdzasz operację. Odmowa lub błąd ją zatrzyma. Zapis ocen znajdziesz w Auto Care → Historia porządków → Decyzje AI."
       ).small()
     }
     Panel("Harmonogram", "clock") {

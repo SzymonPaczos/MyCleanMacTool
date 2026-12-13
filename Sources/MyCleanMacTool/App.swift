@@ -318,6 +318,13 @@ struct Shell: View {
     .sheet(item: $m.cleanupSheet, onDismiss: { m.cleanup.close(m) }) { mode in
       NPMCleanupPanel(cleanup: m.cleanup, showHistory: mode == .history)
         .environmentObject(m)
+        .environment(
+          \.openCacheAccess,
+          {
+            m.prefs.set(Area.caches.rawValue, forKey: "accessGuideArea")
+            m.prefs.set(false, forKey: "accessGuidePaused")
+            navigate(.access)
+          })
     }
     .sheet(isPresented: $m.showAdvisor) {
       AdvisorPanel(session: m.advisor) { target in
@@ -546,7 +553,7 @@ struct Shell: View {
           Label("Historia porządków", systemImage: "clock.arrow.circlepath")
             .font(face(13, .medium)).foregroundStyle(Color.actionTint)
         }.buttonStyle(.plain).fixedSize()
-          .help("Przywróć wcześniej przeniesione pliki npm")
+          .help("Przywróć przeniesione pliki lub przejrzyj decyzje AI")
       } else if page == .startup {
         Label(
           "Bez zmian w systemie",

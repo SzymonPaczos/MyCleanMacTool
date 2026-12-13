@@ -2,7 +2,7 @@
 
 **Ile miejsca można odzyskać na Macu?** MyCleanMacTool pokazuje, ile zajmują pamięci podręczne i pliki kompilacji. Osobny wykres pomaga sprawdzić, co zmieniło się od ostatniej instalacji zależności lub kompilacji projektu.
 
-**0.14.0 · Build 17 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Skan działa lokalnie. Podsumowanie można udostępnić asystentowi. Po potwierdzeniu można przenieść wybrane pliki pamięci npm do Kosza i przywrócić je z historii.
+**0.15.0 · Build 18 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Skan działa lokalnie. Podsumowanie można udostępnić asystentowi. Po potwierdzeniu można przenieść wybrane pliki pamięci npm, pip i Yarn do Kosza i przywrócić je z historii.
 
 [Stan prac](docs/tematy.md) · [Wyniki CI](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) · [Scenariusze testowe](docs/plan.md) · [Zgłoszenia na GitHubie](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
@@ -38,11 +38,15 @@ open .build/MyCleanMacTool.app
 
 Podczas pracy aplikacji pomiar wolumenu odbywa się co minutę, a skan folderów domyślnie co 15 minut. Zamknięcie okna pozostawia aplikację na pasku menu. Monitoring można wstrzymać lub zakończyć aplikację.
 
-## Porządkowanie pamięci npm
+## Porządkowanie pamięci npm, pip i Yarn
 
-Po zakończeniu instalacji npm wybierz **Auto Care → Posprzątaj npm…**. Zaznacz zweryfikowane pliki, kliknij **Przenieś do Kosza…** i sprawdź listę przed potwierdzeniem. Kolejna instalacja może wymagać internetu. Aplikacja nie opróżnia Kosza. Osobno pokazuje rozmiar przeniesionych plików i zmianę wolnego miejsca.
+Po zakończeniu instalacji pakietów wybierz **Auto Care → Posprzątaj…** i wskaż **npm**, **pip** albo **Yarn**. Zaznacz zweryfikowane pliki, kliknij **Przenieś do Kosza…** i sprawdź listę przed potwierdzeniem. Kolejna instalacja może wymagać internetu. Aplikacja nie opróżnia Kosza. Osobno pokazuje rozmiar przeniesionych plików i zmianę wolnego miejsca.
+
+Dla pip potrzebny jest zakres **Dostępy → Pamięć podręczna**. Do wyboru są rozpoznane pakiety wheel z pamięci HTTP. W kategorii Yarn można przenosić globalne archiwa Berry. **Uwaga na [Yarn Plug’n’Play](https://yarnpkg.com/features/pnp)**. Projekt może bezpośrednio korzystać z archiwum i przestać działać po jego przeniesieniu. Dlatego przed przeniesieniem Yarn wymaga dodatkowego potwierdzenia ryzyka.
 
 **Opcjonalna recenzja.** W **Ustawienia → Tryb deweloperski** wybierz **Codex** lub **Claude**. Przed przeniesieniem i przywróceniem wybierz **Pokaż dane**, a następnie **Poproś o ocenę**. Pozytywna ocena odblokowuje przycisk potwierdzenia. Odmowa lub błąd zatrzymuje operację. Na nowej instalacji ocena jest wyłączona. [Zakres danych i wymagania](docs/agenci.md#ocena-planu-porządków)
+
+**Auto Care → Historia porządków → Decyzje AI** pokazuje ostatnie 200 ocen na tym Macu, w tym odmowy, anulowania i wynik wykonania. Wyczyszczenie ocen zachowuje spisy potrzebne do cofnięcia operacji. [Jak czytać dziennik](docs/agenci.md#dziennik-decyzji-ai)
 
 Aby cofnąć operację, wybierz **Auto Care → Historia porządków → Przywróć…**. Pliki muszą być nadal dostępne. [Zakres i ograniczenia](docs/porzadki-npm.md) · [Mapa przejść](docs/porzadki-przejscia.md)
 
@@ -90,6 +94,8 @@ Jeden proces łączy okno SwiftUI i menu systemowe. Asystent skanu korzysta z Co
 | [Monitor.swift](Sources/MyCleanMacTool/Monitor.swift) | Harmonogram na `MainActor`, skan w osobnym zadaniu, anulowanie i odrzucanie wyników po zmianie zakresu. |
 | [Access.swift](Sources/MyCleanMacTool/Access.swift) | Reguły wykluczeń, wyniki prób odczytu i obsługa PhotoKit. |
 | [Scan.swift](Sources/MyCleanMacTool/Scan.swift) | Przejście po drzewie przez `fts` w obrębie wolumenu, bez podążania za dowiązaniami symbolicznymi. Skaner sumuje przydzielone bloki i rozpoznaje dowiązania twarde w ramach jednego skanowanego katalogu. |
+| [CacheArchive.swift](Sources/MyCleanMacTool/CacheArchive.swift) | Sprawdzenie struktury ZIP, identyfikatora pakietu Yarn i metadanych odpowiedzi pip. |
+| [DecisionJournal.swift](Sources/MyCleanMacTool/DecisionJournal.swift) | Lokalny zapis decyzji, potwierdzenia i skutków operacji. |
 | [Recovery.swift](Sources/MyCleanMacTool/Recovery.swift) | Wykrywanie pamięci podręcznych i wyników kompilacji w trakcie skanowania. Kontrola nakładających się zakresów i rozróżnienie niepełnego wyniku od braku pomiaru. |
 | [Development.swift](Sources/MyCleanMacTool/Development.swift) | Grupowanie danych projektów podczas tego samego przejścia. Rozpoznawanie worktree wykorzystuje krótki plik wskaźnikowy `.git` do 4 KiB. |
 | [ArchiveSelection.swift](Sources/MyCleanMacTool/ArchiveSelection.swift) | Wspólny wybór zdjęcia i jego plików XMP lub AAE. Dowiązania twarde trafiają do ręcznej oceny i nie zwiększają sumy zaznaczonych bajtów. |

@@ -31,6 +31,7 @@ final class NPMCleanupTests: XCTestCase {
   }
 
   @MainActor private func monitor(
+    journal: DecisionJournal? = nil,
     sendReview: NPMCleanup.SendReview? = nil,
     measure: @escaping @Sendable () throws -> Sample = {
       Sample(time: 1, disk: "fixture", total: 100, free: 20, important: nil)
@@ -43,7 +44,8 @@ final class NPMCleanupTests: XCTestCase {
         try FileManager.default.moveItem(at: source, to: destination)
         return destination
       })
-    let cleanup = NPMCleanup(home: home, trash: manager, sendReview: sendReview, measure: measure)
+    let cleanup = NPMCleanup(
+      home: home, trash: manager, journal: journal, sendReview: sendReview, measure: measure)
     let model = Monitor(
       previewPreferences: UserDefaults(suiteName: suite)!, home: home.path, cleanup: cleanup)
     model.paths = [home.path]
@@ -200,6 +202,12 @@ final class NPMCleanupTests: XCTestCase {
     try await waitForResult(model)
     XCTAssertEqual(try NPMCache.inventory(home: home).count, 3)
     XCTAssertEqual(cleanup.reviewStatus, .idle)
+    XCTAssertEqual(cleanup.journal.entries.map(\.restoring), [true, false])
+    XCTAssertEqual(
+      cleanup.journal.entries.map(\.state),
+      [.completed(bytes: 45, change: 0), .completed(bytes: 45, change: 0)])
+    try cleanup.journal.clear()
+    XCTAssertEqual(cleanup.receipts.count, 1)
   }
 
   @MainActor func testApprovalIsBoundToFilesEvenWithIdenticalAggregates() async throws {
@@ -242,6 +250,8 @@ final class NPMCleanupTests: XCTestCase {
       case .blocked, .failed: break
       default: XCTFail("Expected a veto or failure")
       }
+      XCTAssertEqual(
+        c.journal.entries.first?.state, answer == "BLOCK RISK" ? .blocked(.risk) : .failed)
       c.move(c.files, model: model)
       XCTAssertNotNil(c.error)
       XCTAssertFalse(c.busy)
@@ -264,6 +274,7 @@ final class NPMCleanupTests: XCTestCase {
     c.discardReview()
     await fulfillment(of: [finished], timeout: 1)
     await Task.yield()
+    XCTAssertEqual(c.journal.entries.first?.state, .cancelled)
     XCTAssertEqual(c.reviewStatus, .idle)
     c.move(c.files, model: model)
     XCTAssertFalse(c.busy)
@@ -282,6 +293,7 @@ final class NPMCleanupTests: XCTestCase {
     c.move(items, model: model)
     try await waitForResult(model)
     XCTAssertNotNil(c.error)
+    XCTAssertEqual(c.journal.entries.first?.state, .executionFailed)
     XCTAssertEqual(try Data(contentsOf: file), edited)
     XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: trash.path).isEmpty)
   }
@@ -305,12 +317,83 @@ final class NPMCleanupTests: XCTestCase {
     try await waitForReview(c)
     guard case .accepted = c.reviewStatus else { return XCTFail("Expected fresh approval") }
     XCTAssertTrue(c.receipts.isEmpty)
+    XCTAssertEqual(c.journal.entries.map(\.state), [.approved, .failed])
     c.prepare(model, historyOnly: false)
     try await waitForResult(model)
     XCTAssertEqual(c.reviewStatus, .idle)
     c.move(c.files, model: model)
     XCTAssertFalse(c.busy)
     XCTAssertEqual(try NPMCache.inventory(home: home).count, 3)
+  }
+
+  @MainActor func testChangingCategoryInvalidatesReviewAndEnforcesLibraryAccess() async throws {
+    let model = try await reviewModel { _, _ in "ALLOW CACHE" }
+    let cleanup = model.cleanup
+    let original = cleanup.files
+    cleanup.askForReview(.move(original), model: model)
+    try await waitForReview(cleanup)
+    XCTAssertEqual(cleanup.journal.entries.first?.state, .approved)
+    cleanup.prepare(model, historyOnly: false, category: .pip)
+    try await waitForResult(model)
+    XCTAssertFalse(cleanup.allowed)
+    XCTAssertNotNil(cleanup.error)
+    XCTAssertEqual(cleanup.journal.entries.first?.state, .abandoned)
+    model.access.set(.enabled, for: .caches)
+    cleanup.prepare(model, historyOnly: false, category: .pip)
+    try await waitForResult(model)
+    XCTAssertTrue(cleanup.allowed)
+    XCTAssertNil(cleanup.error)
+    cleanup.move(original, model: model)
+    XCTAssertFalse(cleanup.busy)
+    XCTAssertNotNil(cleanup.error)
+    XCTAssertEqual(try NPMCache.inventory(home: home), original)
+    model.paths = [home.path + "/.npm"]
+    cleanup.prepare(model, historyOnly: false, category: .yarn)
+    try await waitForResult(model)
+    XCTAssertFalse(cleanup.allowed)
+    XCTAssertTrue(cleanup.files.isEmpty)
+  }
+
+  @MainActor func testJournalWriteFailureBlocksSubmissionOrExecution() async throws {
+    let directory = home.appendingPathComponent("ai-decisions")
+    let journal = DecisionJournal(directory: directory)
+    let model = monitor(journal: journal, sendReview: { _, _ in "ALLOW CACHE" })
+    model.cleanupSheet = nil
+    model.setCleanupReviewer(.codex)
+    model.openCleanup(.npm)
+    let cleanup = model.cleanup
+    cleanup.prepare(model, historyOnly: false)
+    try await waitForResult(model)
+    cleanup.askForReview(.move(cleanup.files), model: model)
+    try await waitForReview(cleanup)
+    XCTAssertEqual(journal.entries.first?.state, .approved)
+    let url = directory.appendingPathComponent("decisions.json")
+    try Data("invalid".utf8).write(to: url)
+    cleanup.move(cleanup.files, model: model)
+    XCTAssertFalse(cleanup.busy)
+    XCTAssertNotNil(cleanup.error)
+    XCTAssertTrue(cleanup.receipts.isEmpty)
+    cleanup.askForReview(.move(cleanup.files), model: model)
+    guard case .failed = cleanup.reviewStatus else { return XCTFail("Unlogged approval") }
+    XCTAssertEqual(try NPMCache.inventory(home: home).count, 3)
+  }
+
+  @MainActor func testCategoryIsVisibleInPromptWithoutPaths() {
+    for category in CleanupCategory.allCases {
+      XCTAssertEqual(CleanupCategory.matching(category.recoveryTitle), category)
+      let dir = home.path + "/" + category.root.joined(separator: "/")
+      XCTAssertTrue(NPMCleanup.coversCache(home: home.path, paths: [dir], category: category))
+      XCTAssertFalse(
+        NPMCleanup.coversCache(home: home.path, paths: [dir + "-other"], category: category))
+      for restore in [true, false] {
+        let prompt = CleanupReviewRequest(
+          restoring: restore, count: 2, bytes: 15, largest: 10, interrupted: false,
+          category: category
+        ).prompt
+        XCTAssertTrue(prompt.contains(category.title))
+        XCTAssertFalse(prompt.contains("/"))
+      }
+    }
   }
 
   func testBalanceDoesNotInferFreedSpaceFromSelectedBytes() {

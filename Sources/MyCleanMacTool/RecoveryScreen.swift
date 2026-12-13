@@ -66,6 +66,14 @@ struct CareNotice {
   }
 }
 
+extension CleanupCategory {
+  // The scan also counts other pip and Yarn layouts. Only offer the supported root.
+  func includesScanFolder(_ path: String, home: String) -> Bool {
+    let target = home + "/" + root.joined(separator: "/")
+    return target == path || target.hasPrefix(path + "/")
+  }
+}
+
 struct RecoveryScreen: View {
   @EnvironmentObject private var m: Monitor
   @Binding var page: Page
@@ -78,28 +86,38 @@ struct RecoveryScreen: View {
     let snapshot = m.snapshots.last
     let result = snapshot?.recovery
     let groups = result?.groups ?? []
+    let categories = groups.compactMap { group -> CleanupCategory? in
+      guard let category = CleanupCategory.matching(group.id),
+        group.largest.isEmpty
+          || group.largest.contains(where: {
+            category.includesScanFolder($0.path, home: m.access.home)
+          })
+      else { return nil }
+      return category
+    }
     let notice = warning(snapshot, result)
     Group {
       if let result, let snapshot {
         VStack(alignment: .leading, spacing: 20) {
           resultHeader(result, sample: snapshot.sample)
-          if groups.contains(where: { $0.id == RecoveryIndex.npmTitle }) {
+          if let first = categories.first {
             HStack(spacing: 16) {
               VStack(alignment: .leading, spacing: 4) {
-                Text("Pamięć podręczna npm").font(face(15, .semibold))
+                Text("Pamięć podręczna " + categories.map(\.title).joined(separator: " · "))
+                  .font(face(15, .semibold))
                 Text("Sprawdź pliki i wybierz, które przenieść do Kosza.")
                   .font(face(13)).foregroundStyle(CarePalette.secondary)
                   .fixedSize(horizontal: false, vertical: true)
               }
               Spacer(minLength: 4)
               Button {
-                m.cleanupSheet = .files
+                m.openCleanup(first)
               } label: {
-                Label("Posprzątaj npm…", systemImage: "trash")
+                Label("Posprzątaj…", systemImage: "trash")
               }.buttonStyle(Action(prominent: true)).disabled(m.running != nil)
                 .help(
                   m.running == nil
-                    ? "Sprawdź zawartość pamięci npm" : "Zaczekaj na zakończenie skanu")
+                    ? "Sprawdź pliki pamięci podręcznej" : "Zaczekaj na zakończenie skanu")
             }.padding(.horizontal, 18).padding(.vertical, 16).box(CarePalette.tile, radius: 14)
           }
           if let notice { message(notice) }

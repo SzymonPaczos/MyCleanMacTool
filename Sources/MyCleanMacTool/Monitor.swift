@@ -95,6 +95,12 @@ final class Monitor: ObservableObject {
     return CleanupReviewer(rawValue: prefs.string(forKey: reviewKey) ?? "") ?? .codex
   }
 
+  func openCleanup(_ category: CleanupCategory) {
+    guard running == nil, !cleanup.busy, cleanupSheet == nil else { return }
+    cleanup.choose(category)
+    cleanupSheet = .files
+  }
+
   func setCleanupReviewer(_ reviewer: CleanupReviewer) {
     guard cleanupSheet == nil, !cleanup.busy else { return }
     cleanup.discardReview()
@@ -170,7 +176,9 @@ final class Monitor: ObservableObject {
     let home = URL(fileURLWithPath: Self.home, isDirectory: true)
     let target = NPMTrash(
       home: home, directory: folder.appendingPathComponent("npm-trash", isDirectory: true))
-    cleanup = NPMCleanup(home: home, trash: Self.isQA ? nil : target)
+    let journal = DecisionJournal(
+      directory: Self.isQA ? nil : folder.appendingPathComponent("ai-decisions", isDirectory: true))
+    cleanup = NPMCleanup(home: home, trash: Self.isQA ? nil : target, journal: journal)
     cleanupReviewer = Self.reviewer(in: prefs)
     if !prefs.bool(forKey: "configured") {
       prefs.set([Self.home], forKey: "roots")

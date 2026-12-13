@@ -1,5 +1,16 @@
 import SwiftUI
 
+private struct OpenCacheAccessKey: EnvironmentKey {
+  static let defaultValue: (() -> Void)? = nil
+}
+
+extension EnvironmentValues {
+  var openCacheAccess: (() -> Void)? {
+    get { self[OpenCacheAccessKey.self] }
+    set { self[OpenCacheAccessKey.self] = newValue }
+  }
+}
+
 /// A choice belongs to exactly one verified inventory. Toggling a row never scans the list.
 @Observable
 final class NPMSelection {
@@ -43,10 +54,15 @@ struct NPMCleanupPanel: View {
   @EnvironmentObject private var model: Monitor
   let showHistory: Bool
   @Environment(\.dismiss) private var dismiss
-  @State private var history = false
+  @Environment(\.openCacheAccess) private var openCacheAccess
+  @State private var pane = Pane.files
   @State private var choices = NPMSelection([])
   @State private var showingPrompt = false
   @State private var confirmation: Confirmation?
+
+  private enum Pane: Hashable {
+    case files, history, decisions
+  }
 
   private enum Confirmation {
     case move([NPMBlob], Int64)
@@ -56,22 +72,25 @@ struct NPMCleanupPanel: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
-        Text("Pamięć podręczna npm").font(face(19, .semibold)).accessibilityAddTraits(.isHeader)
+        Text("Porządki").font(face(19, .semibold)).accessibilityAddTraits(.isHeader)
         Spacer()
         if confirmation == nil && !cleanup.busy {
-          Picker("Porządki npm", selection: Binding(get: { history }, set: prepare)) {
-            Text("Pliki").tag(false)
-            Text("Historia").tag(true)
-          }.pickerStyle(.segmented).labelsHidden().frame(width: 174)
-          Button {
-            prepare(history)
-          } label: {
-            Image(systemName: "arrow.clockwise").frame(width: 24, height: 24)
-          }.buttonStyle(.plain).help(
-            history ? "Odśwież historię" : "Sprawdź ponownie i wyzeruj wybór"
-          )
-          .accessibilityLabel(history ? "Odśwież historię" : "Sprawdź ponownie i wyzeruj wybór")
-          .keyboardShortcut("r", modifiers: .command)
+          Picker("Porządki", selection: Binding(get: { pane }, set: { prepare($0) })) {
+            Text("Pliki").tag(Pane.files)
+            Text("Historia").tag(Pane.history)
+            Text("Decyzje AI").tag(Pane.decisions)
+          }.pickerStyle(.segmented).labelsHidden().frame(width: 285)
+          if pane != .decisions {
+            let hint = pane == .history ? "Odśwież historię" : "Sprawdź ponownie i wyzeruj wybór"
+            Button {
+              prepare(pane)
+            } label: {
+              Image(systemName: "arrow.clockwise").frame(width: 24, height: 24)
+            }.buttonStyle(.plain).help(hint)
+              .accessibilityLabel(hint).keyboardShortcut("r", modifiers: .command)
+          } else {
+            Color.clear.frame(width: 24, height: 24)
+          }
           Button("Zamknij") { dismiss() }.keyboardShortcut(.cancelAction)
         }
       }
@@ -79,30 +98,53 @@ struct NPMCleanupPanel: View {
         working
       } else if let confirmation {
         confirm(confirmation)
+      } else if pane == .decisions {
+        DecisionHistoryView(journal: cleanup.journal)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       } else {
-        if let error = cleanup.error {
+        if pane == .files {
+          HStack {
+            Text("Pamięć podręczna").font(face(14, .semibold))
+            Spacer()
+            Picker(
+              "Pamięć podręczna",
+              selection: Binding(
+                get: { cleanup.category }, set: { prepare(.files, category: $0) }
+              )
+            ) {
+              ForEach(CleanupCategory.allCases) { category in
+                Text(category.title).tag(category)
+              }
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 246)
+              .help("Zmiana kategorii wyzeruje wybór plików")
+          }
+        }
+        if let error = cleanup.error, pane != .files || !needsAccess(cleanup.category) {
           Label(error, systemImage: "exclamationmark.triangle")
             .font(face(13)).foregroundStyle(Color.amber)
             .lineLimit(4).textSelection(.enabled).help(error)
         }
-        if history { journal } else { fileList }
+        if pane == .history { journal } else { fileList }
       }
     }
     .padding(24).font(face(14)).foregroundStyle(Color.ink)
     .frame(width: 668, height: 544).background(Color.canvas)
     .interactiveDismissDisabled(cleanup.busy || confirmation != nil)
-    .onAppear { prepare(showHistory) }
+    .onAppear { prepare(showHistory ? .history : .files) }
     .onReceive(cleanup.$files) { files in
-      if !history { choices = NPMSelection(files) }
+      if pane == .files { choices = NPMSelection(files) }
     }
   }
 
-  private func prepare(_ showingHistory: Bool) {
+  private func prepare(_ target: Pane, category: CleanupCategory? = nil) {
     guard !cleanup.busy else { return }
     confirmation = nil
-    history = showingHistory
+    pane = target
     choices = NPMSelection([])
-    cleanup.prepare(model, historyOnly: showingHistory)
+    if target != .decisions {
+      cleanup.prepare(
+        model, historyOnly: target == .history, category: category ?? cleanup.category)
+    }
   }
 
   private var working: some View {
@@ -115,23 +157,47 @@ struct NPMCleanupPanel: View {
     }.frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
+  private func needsAccess(_ category: CleanupCategory) -> Bool {
+    category == .pip && !model.access.scope.enabled.contains(.caches)
+  }
+
+  @ViewBuilder private var accessLink: some View {
+    if let openCacheAccess {
+      Button("Otwórz Dostępy") {
+        dismiss()
+        openCacheAccess()
+      }.buttonStyle(.link)
+        .help("Sprawdź dostęp do pamięci podręcznej pip")
+    } else {
+      Text("Dostępy → Pamięć podręczna").small()
+    }
+  }
+
   private var fileList: some View {
     VStack(alignment: .leading, spacing: 12) {
-      if choices.files.isEmpty {
+      if needsAccess(cleanup.category) {
+        VStack(spacing: 12) {
+          Text("Dostęp do pamięci podręcznej pip").font(face(17, .semibold))
+          Text(cleanup.error ?? "W zakładce Dostępy wybierz „Pamięć podręczna” i sprawdź dostęp.")
+            .foregroundStyle(Color.sub)
+          accessLink
+        }.multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else if choices.files.isEmpty {
         empty(
           cleanup.error == nil ? "Brak plików do przeniesienia" : "Lista jest niedostępna",
           detail: cleanup.error == nil
-            ? "Do Kosza mogą trafić tylko pliki npm o potwierdzonej zawartości." : nil)
+            ? "Do Kosza mogą trafić tylko sprawdzone pliki pamięci \(cleanup.category.title)." : nil
+        )
         HStack {
           Spacer()
-          Button("Sprawdź ponownie") { prepare(false) }
+          Button("Sprawdź ponownie") { prepare(.files) }
         }
       } else {
         HStack {
           Text("Znaleziono \(quantity(choices.files.count)) · \(bytes(choices.total))")
             .font(face(14, .semibold)).monospacedDigit()
             .help(
-              "Sprawdzono zgodność zawartości każdego pliku z sumą SHA-512 w jego ścieżce. Skan Auto Care może też obejmować inne pliki npm."
+              "Lista obejmuje tylko sprawdzone pliki. Szacunek Auto Care może uwzględniać pozostałą część pamięci podręcznej."
             )
           Spacer()
           HStack(spacing: 14) {
@@ -143,7 +209,9 @@ struct NPMCleanupPanel: View {
         }
         rows(choices.files, editable: true)
         Text(
-          "Po przeniesieniu tych plików npm może ponownie pobierać pakiety. Instalacja bez internetu może się nie udać."
+          cleanup.category == .yarn
+            ? "Projekty Plug’n’Play mogą korzystać z tych archiwów bezpośrednio. Przeniesienie ich do Kosza może zatrzymać działanie projektu."
+            : "Po przeniesieniu tych plików \(cleanup.category.title) może ponownie pobierać pakiety. Instalacja bez internetu może się nie udać."
         )
         .font(face(13)).foregroundStyle(Color.sub).fixedSize(horizontal: false, vertical: true)
         Divider()
@@ -179,9 +247,14 @@ struct NPMCleanupPanel: View {
   }
 
   private func fileLabel(_ file: NPMBlob) -> some View {
-    Text(verbatim: "~/" + file.relativePath)
-      .font(face(13)).lineLimit(1).truncationMode(.middle).help(
-        model.access.home + "/" + file.relativePath)
+    VStack(alignment: .leading, spacing: 2) {
+      if let label = file.packageLabel {
+        Text(verbatim: label).font(face(14, .semibold)).lineLimit(1).truncationMode(.middle)
+      }
+      Text(verbatim: "~/" + file.relativePath).font(face(file.packageLabel == nil ? 13 : 12))
+        .foregroundStyle(file.packageLabel == nil ? Color.ink : Color.sub)
+        .lineLimit(1).truncationMode(.middle)
+    }.help(model.access.home + "/" + file.relativePath)
   }
 
   private var mayConfirm: Bool {
@@ -197,7 +270,7 @@ struct NPMCleanupPanel: View {
     }.keyboardShortcut(.cancelAction)
   }
 
-  @ViewBuilder private func review(_ action: NPMOperation) -> some View {
+  @ViewBuilder private func review(_ action: NPMOperation, ready: Bool = true) -> some View {
     let name = model.cleanupReviewer.title
     if model.cleanupReviewer != .off {
       VStack(alignment: .leading, spacing: 7) {
@@ -216,7 +289,7 @@ struct NPMCleanupPanel: View {
           case .idle, .failed:
             Button(cleanup.reviewStatus == .idle ? "Poproś o ocenę" : "Spróbuj ponownie") {
               cleanup.askForReview(action, model: model)
-            }.buttonStyle(Action(prominent: true))
+            }.buttonStyle(Action(prominent: true)).disabled(!ready)
           case .waiting: ProgressView().controlSize(.small)
           case .blocked: Text("Wstrzymano").foregroundStyle(Color.amber)
           case .accepted: Text("Zaakceptowano").foregroundStyle(Color.good)
@@ -226,7 +299,7 @@ struct NPMCleanupPanel: View {
           switch cleanup.reviewStatus {
           case .idle:
             Text(
-              "Wyślesz opis operacji i liczby, bez nazw i ścieżek plików. Ocena zużywa limit konta."
+              "Wyślesz opis i liczby bez nazw i ścieżek. Ocena zużywa limit konta. Wynik zapisze się na tym Macu."
             )
           case .waiting: Text("Czekam na ocenę. Pliki pozostają na miejscu.")
           case .failed(let reason), .blocked(let reason), .accepted(let reason):
@@ -243,24 +316,42 @@ struct NPMCleanupPanel: View {
       Text("Przenieść do Kosza \(quantity(files.count)) o rozmiarze \(bytes(size))?")
         .font(face(18, .semibold)).accessibilityAddTraits(.isHeader)
       Text(
-        "Zakończ instalacje npm przed przeniesieniem. Kolejna instalacja może wymagać internetu. Miejsce na dysku może pozostać bez zmian, dopóki pliki są w Koszu."
+        "Zakończ instalacje \(cleanup.category.title) przed przeniesieniem. Kolejna instalacja może wymagać internetu. Miejsce na dysku może pozostać bez zmian, dopóki pliki są w Koszu."
       )
       .font(face(13)).foregroundStyle(Color.sub).fixedSize(horizontal: false, vertical: true)
       rows(files, editable: false)
-      review(.move(files))
+      let ready = cleanup.category != .yarn || cleanup.yarnAcknowledged
+      if cleanup.category == .yarn {
+        VStack(alignment: .leading, spacing: 6) {
+          Text(
+            "Po przeniesieniu archiwów projekt może nie działać do czasu ich przywrócenia lub ponownej instalacji."
+          )
+          .font(face(13)).foregroundStyle(Color.amber).fixedSize(horizontal: false, vertical: true)
+          Toggle(
+            "Rozumiem ryzyko dla projektów Plug’n’Play",
+            isOn: Binding(
+              get: { cleanup.yarnAcknowledged },
+              set: { cleanup.acknowledgeYarnRisk(files, accepted: $0) }
+            )
+          ).toggleStyle(.checkbox).disabled(cleanup.reviewStatus != .idle)
+        }
+      }
+      review(.move(files), ready: ready)
       HStack {
         // Keep the destructive action away from the previous click target.
         Button("Przenieś do Kosza", role: .destructive) {
           submit { cleanup.move(files, model: model) }
         }.buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
-          .disabled(!mayConfirm || files.isEmpty || !cleanup.allowed)
+          .disabled(!ready || !mayConfirm || files.isEmpty || !cleanup.allowed)
         Spacer()
         back
       }
     case .restore(let receipt):
       VStack(alignment: .leading, spacing: 16) {
-        Text("Przywrócić pliki npm do pierwotnych lokalizacji?").font(face(18, .semibold))
-          .accessibilityAddTraits(.isHeader)
+        Text("Przywrócić pliki \(receipt.category.title) do pierwotnych lokalizacji?").font(
+          face(18, .semibold)
+        )
+        .accessibilityAddTraits(.isHeader)
         Text("Do przywrócenia według historii · \(bytes(receipt.remainingBytes))")
           .font(face(15, .medium))
         Text("Aplikacja sprawdzi dostępność i zawartość plików. Nie nadpisze istniejących danych.")
@@ -280,7 +371,7 @@ struct NPMCleanupPanel: View {
     guard !cleanup.busy, mayConfirm else { return }
     confirmation = nil
     choices = NPMSelection([])
-    history = true
+    pane = .history
     operation()
   }
 
@@ -319,7 +410,7 @@ struct NPMCleanupPanel: View {
                   )
                   .font(face(14, .semibold))
                   Text(
-                    "\(quantity(receipt.count)) · przekazano do Kosza \(bytes(receipt.movedBytes))"
+                    "\(receipt.category.title) · \(quantity(receipt.count)) · przekazano do Kosza \(bytes(receipt.movedBytes))"
                   ).small()
                   if receipt.remainingBytes > 0 {
                     Text(
@@ -335,7 +426,9 @@ struct NPMCleanupPanel: View {
                   }
                 }
                 Spacer()
-                if receipt.canRestore {
+                if receipt.canRestore && needsAccess(receipt.category) {
+                  accessLink
+                } else if receipt.canRestore {
                   Button("Przywróć…") { confirmation = .restore(receipt) }
                 }
               }
@@ -348,7 +441,7 @@ struct NPMCleanupPanel: View {
                     Text(verbatim: receipt.lookupName).textSelection(.enabled).font(
                       face(13, .semibold))
                     Text(
-                      "Jeśli znajdziesz ten folder, wybierz „Odłóż”. Potem wróć tutaj i ponownie wybierz „Przywróć…”, aby odtworzyć ścieżki npm."
+                      "Jeśli znajdziesz ten folder, wybierz „Odłóż”. Potem wróć tutaj i ponownie wybierz „Przywróć…”, aby odtworzyć pierwotne ścieżki."
                     )
                   }.fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)

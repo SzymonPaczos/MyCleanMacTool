@@ -12,55 +12,98 @@ struct NPMBlob: Codable, Hashable, Identifiable, Sendable {
   fileprivate let changed: InstantStamp
   fileprivate let directories: [DirectoryStamp]
 
-  var id: String { digest }
-  var relativePath: String {
-    guard NPMCache.isHex(digest, count: 128) else { return "" }
-    return (components + [String(digest.dropFirst(4))]).joined(separator: "/")
+  // These optional fields are absent from version 1 npm manifests.
+  fileprivate let archive: CacheArchive?
+  fileprivate let metadata: MetadataStamp?
+  // Display only. Never used to build a source, staging or restore path.
+  let packageLabel: String?
+
+  var category: CleanupCategory { archive?.category ?? .npm }
+  var id: String { stageName }
+  var stageName: String {
+    guard archive != nil else { return digest }
+    return NPMCache.hex(SHA512.hash(data: Data(relativePath.utf8)))
   }
 
+  var relativePath: String {
+    guard NPMCache.isHex(digest, count: 128), archive?.valid != false,
+      (category == .pip) == (metadata != nil)
+    else { return "" }
+    return (components + [leaf]).joined(separator: "/")
+  }
+
+  fileprivate var leaf: String { archive?.leaf ?? String(digest.dropFirst(4)) }
+
   fileprivate var components: [String] {
-    NPMCache.root + [String(digest.prefix(2)), String(digest.dropFirst(2).prefix(2))]
+    switch category {
+    case .npm: category.root + [String(digest.prefix(2)), String(digest.dropFirst(2).prefix(2))]
+    case .pip: category.root + leaf.prefix(5).map(String.init)
+    case .yarn: category.root
+    }
   }
 }
 
+private struct MetadataStamp: Codable, Hashable, Sendable {
+  let inode: ino_t
+  let file: ObjectStamp
+  let changed: InstantStamp
+  let digest: String
+}
+
 enum NPMCache {
-  fileprivate static let root = [".npm", "_cacache", "content-v2", "sha512"]
-  private static let digits = Array("0123456789abcdef".utf8)
-  fileprivate static var invalid: Problem {
-    Problem("Nie potwierdzono tożsamości, dostępności lub zawartości pliku npm. Ponów sprawdzenie.")
+  static func hex(_ digest: SHA512.Digest) -> String {
+    let digits = Array("0123456789abcdef".utf8)
+    return String(
+      decoding: digest.flatMap { [digits[Int($0 >> 4)], digits[Int($0 & 15)]] }, as: UTF8.self)
   }
 
-  fileprivate static func isHex(_ text: String, count: Int) -> Bool {
+  static var invalid: Problem {
+    Problem("Nie potwierdzono tożsamości, dostępności lub zawartości pliku. Ponów sprawdzenie.")
+  }
+
+  static func isHex(_ text: String, count: Int) -> Bool {
     text.utf8.count == count
       && text.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
   }
 
-  static func inventory(home: URL) throws -> [NPMBlob] {
+  static func inventory(home: URL, category: CleanupCategory = .npm) throws -> [NPMBlob] {
     try Task.checkCancellation()
     var base = try Directory(home)
-    for name in root {
+    for name in category.root {
       guard let child = try base.child(name) else { return [] }
       base = child
     }
     var result = [NPMBlob]()
-    try base.eachName(length: 2) { first in
-      guard let folder = try base.child(first) else { return }
-      try folder.eachName(length: 2) { second in
-        guard let parent = try folder.child(second) else { return }
-        try parent.eachName(length: 124) { name in
-          // Unknown files, locked objects and invalid content are not part of this plan.
+    func collect(_ folder: Directory, _ prefix: String) throws {
+      let depth = category == .npm ? 4 : category == .pip ? 5 : 0
+      if prefix.count < depth {
+        let width = category == .npm ? 2 : 1
+        try folder.eachName(hexLength: width) { part in
+          if let next = try folder.child(part) { try collect(next, prefix + part) }
+        }
+      } else {
+        try folder.eachName(hexLength: category == .npm ? 124 : nil) { name in
+          let archive: CacheArchive?
+          switch category {
+          case .npm: archive = nil
+          case .pip:
+            guard name.hasPrefix(prefix) else { return }
+            archive = .pip(name)
+          case .yarn: archive = .yarn(name)
+          }
+          guard archive?.valid != false else { return }
           do {
-            let item = try inspect(parent: parent, name: name, digest: first + second + name) { $0 }
-            result.append(item)
+            try inspect(parent: folder, name: name, archive: archive) { item in
+              if category != .npm || item.digest == prefix + name { result.append(item) }
+            }
           } catch is Problem { return }
         }
-        try parent.checkLocation()
       }
       try folder.checkLocation()
     }
-    try base.checkLocation()
+    try collect(base, "")
     try Task.checkCancellation()
-    return result.sorted { $0.bytes == $1.bytes ? $0.digest < $1.digest : $0.bytes > $1.bytes }
+    return result.sorted { $0.bytes == $1.bytes ? $0.id < $1.id : $0.bytes > $1.bytes }
   }
 
   static func validate(_ blob: NPMBlob, home: URL) throws {
@@ -75,8 +118,8 @@ enum NPMCache {
     _ blob: NPMBlob, home: URL, _ body: (Int32, String) throws -> T
   ) throws -> T {
     let parent = try originalParent(blob, home: home)
-    let name = String(blob.digest.dropFirst(4))
-    return try inspect(parent: parent, name: name, digest: blob.digest) { current in
+    let name = blob.leaf
+    return try inspect(parent: parent, name: name, archive: blob.archive) { current in
       guard current == blob else { throw invalid }
       return try body(parent.fd, name)
     }
@@ -87,7 +130,7 @@ enum NPMCache {
     _ body: (Int32, String) throws -> T
   ) throws -> T {
     if checkingCancellation { try Task.checkCancellation() }
-    guard isHex(blob.digest, count: 128), url.isFileURL,
+    guard !blob.relativePath.isEmpty, url.isFileURL,
       !url.hasDirectoryPath, !url.path.utf8.contains(0)
     else { throw invalid }
     let parent = try Directory(url.deletingLastPathComponent())
@@ -96,10 +139,12 @@ enum NPMCache {
       throw invalid
     }
     return try inspect(
-      parent: parent, name: name, digest: blob.digest, checkingCancellation: checkingCancellation
+      parent: parent, name: name, archive: blob.archive, moved: true,
+      checkingCancellation: checkingCancellation
     ) { current in
       // An exclusive rename changes ctime and the parent, but not the object or its contents.
-      guard blob.device == current.device, blob.inode == current.inode,
+      guard blob.digest == current.digest, blob.device == current.device,
+        blob.inode == current.inode,
         blob.bytes == current.bytes, blob.file == current.file
       else { throw invalid }
       return try body(parent.fd, name)
@@ -111,8 +156,9 @@ enum NPMCache {
     _ body: (Int32, String) throws -> T
   ) throws -> T {
     let directory = try originalParent(blob, home: home, checkingCancellation: checkingCancellation)
-    return try withExtendedLifetime(directory) {
-      try body(directory.fd, String(blob.digest.dropFirst(4)))
+    return try withMetadata(directory, archive: blob.archive, length: blob.bytes) { stamp in
+      guard stamp == blob.metadata else { throw invalid }
+      return try withExtendedLifetime(directory) { try body(directory.fd, blob.leaf) }
     }
   }
 
@@ -120,7 +166,7 @@ enum NPMCache {
     throws -> Directory
   {
     if checkingCancellation { try Task.checkCancellation() }
-    guard isHex(blob.digest, count: 128) else { throw invalid }
+    guard !blob.relativePath.isEmpty else { throw invalid }
     var folder = try Directory(home)
     for name in blob.components {
       guard let child = try folder.child(name) else { throw invalid }
@@ -132,13 +178,53 @@ enum NPMCache {
     return folder
   }
 
-  // The advisory lock stays held through the caller's rename. The caller must use an
-  // exclusive rename and revalidate the destination too: a lock does not pin a filename.
+  // Hold a second advisory lock on the matching response while the body is
+  // moved or put back. A newer response must never inherit an older body.
+  private static func withMetadata<T>(
+    _ parent: Directory, archive: CacheArchive?, length: Int64,
+    _ body: (MetadataStamp?) throws -> T
+  ) throws -> T {
+    guard case .pip(let name) = archive else { return try body(nil) }
+    return try locked(parent, name: String(name.dropLast(5))) { fd, info, recheck in
+      guard info.st_size <= 262144 else { throw invalid }
+      let data = try CacheArchive.read(fd, 0, Int(info.st_size))
+      var response = PipMetadata(data)
+      try response.check(length: length)
+      let stamp = MetadataStamp(
+        inode: info.st_ino, file: ObjectStamp(info),
+        changed: InstantStamp(info.st_ctimespec), digest: hex(SHA512.hash(data: Data(data))))
+      try recheck()
+      return try body(stamp)
+    }
+  }
+
   private static func inspect<T>(
-    parent: Directory, name: String, digest: String, checkingCancellation: Bool = true,
-    _ body: (NPMBlob) throws -> T
+    parent: Directory, name: String, archive: CacheArchive?, moved: Bool = false,
+    checkingCancellation: Bool = true, _ body: (NPMBlob) throws -> T
   ) throws -> T {
     if checkingCancellation { try Task.checkCancellation() }
+    return try locked(parent, name: name) { fd, info, recheck in
+      let digest = try contentHash(fd, info.st_size, checkingCancellation)
+      let label = try archive?.check(
+        fd: fd, size: info.st_size, digest: digest, cancellable: checkingCancellation)
+      return try withMetadata(parent, archive: moved ? nil : archive, length: info.st_size) {
+        stamp in
+        if checkingCancellation { try Task.checkCancellation() }
+        try recheck()
+        return try body(
+          NPMBlob(
+            digest: digest, bytes: info.st_size, device: info.st_dev, inode: info.st_ino,
+            file: ObjectStamp(info), changed: InstantStamp(info.st_ctimespec),
+            directories: parent.chain, archive: archive, metadata: stamp, packageLabel: label))
+      }
+    }
+  }
+
+  // The advisory lock stays held through the caller's rename. The caller must use an
+  // exclusive rename and revalidate the destination too: a lock does not pin a filename.
+  private static func locked<T>(
+    _ parent: Directory, name: String, prepare: (Int32, stat, () throws -> Void) throws -> T
+  ) throws -> T {
     var initial = stat()
     guard fstatat(parent.fd, name, &initial, AT_SYMLINK_NOFOLLOW) == 0,
       initial.st_dev == parent.device, initial.st_mode & S_IFMT == S_IFREG,
@@ -151,9 +237,20 @@ enum NPMCache {
     var info = stat()
     guard fstat(fd, &info) == 0, same(initial, info) else { throw invalid }
 
+    return try prepare(fd, info) {
+      guard fstat(fd, &info) == 0, same(initial, info) else { throw invalid }
+      try parent.checkLocation()
+      guard fstatat(parent.fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0, same(initial, info)
+      else { throw invalid }
+    }
+  }
+
+  private static func contentHash(_ fd: Int32, _ length: Int64, _ checkingCancellation: Bool) throws
+    -> String
+  {
     var hash = SHA512()
-    var buffer = [UInt8](repeating: 0, count: min(262144, Int(initial.st_size)))
-    var remaining = initial.st_size
+    var buffer = [UInt8](repeating: 0, count: min(262144, Int(length)))
+    var remaining = length
     while remaining > 0 {
       if checkingCancellation { try Task.checkCancellation() }
       let count = buffer.withUnsafeMutableBytes { raw in
@@ -166,21 +263,7 @@ enum NPMCache {
       }
       remaining -= off_t(count)
     }
-    var expected = digest.utf8.makeIterator()
-    for byte in hash.finalize() {
-      guard expected.next() == digits[Int(byte >> 4)], expected.next() == digits[Int(byte & 15)]
-      else { throw invalid }
-    }
-    guard expected.next() == nil, fstat(fd, &info) == 0, same(initial, info) else { throw invalid }
-    try parent.checkLocation()
-    if checkingCancellation { try Task.checkCancellation() }
-    guard fstatat(parent.fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0, same(initial, info)
-    else { throw invalid }
-    return try body(
-      NPMBlob(
-        digest: digest, bytes: info.st_size, device: info.st_dev, inode: info.st_ino,
-        file: ObjectStamp(info), changed: InstantStamp(info.st_ctimespec), directories: parent.chain
-      ))
+    return hex(hash.finalize())
   }
 
   private static func same(_ lhs: stat, _ rhs: stat) -> Bool {
@@ -295,7 +378,7 @@ private final class Directory {
     else { throw NPMCache.invalid }
   }
 
-  func eachName(length: Int, _ body: (String) throws -> Void) throws {
+  func eachName(hexLength: Int?, _ body: (String) throws -> Void) throws {
     let copy = dup(fd)
     guard copy >= 0 else { throw NPMCache.invalid }
     guard let stream = fdopendir(copy) else {
@@ -310,13 +393,14 @@ private final class Directory {
         if errno != 0 { throw NPMCache.invalid }
         return
       }
-      guard Int(entry.pointee.d_namlen) == length else { continue }
+      if let hexLength, Int(entry.pointee.d_namlen) != hexLength { continue }
       let name = withUnsafePointer(to: &entry.pointee.d_name) {
         $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) {
           String(validatingUTF8: $0)
         }
       }
-      guard let name, NPMCache.isHex(name, count: length) else { continue }
+      guard let name else { continue }
+      if let hexLength, !NPMCache.isHex(name, count: hexLength) { continue }
       try body(name)
     }
   }

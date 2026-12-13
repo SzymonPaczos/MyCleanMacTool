@@ -89,7 +89,10 @@ struct RecoveryIndex {
 
     var detail: String {
       switch self {
-      case .npm, .pip, .yarn:
+      case .yarn:
+        return
+          "Yarn Plug’n’Play może używać archiwów bezpośrednio. Bez nich część projektów przestanie działać do czasu przywrócenia lub ponownej instalacji."
+      case .npm, .pip:
         return "Kolejna instalacja może wymagać pobrania pakietów z sieci."
       case .homebrew:
         return

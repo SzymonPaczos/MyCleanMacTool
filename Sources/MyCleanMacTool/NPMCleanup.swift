@@ -32,11 +32,11 @@ enum NPMOperation: Sendable, Equatable {
       return CleanupReviewRequest(
         restoring: false, count: files.count,
         bytes: files.reduce(0) { $0 + $1.bytes }, largest: files.lazy.map(\.bytes).max() ?? 0,
-        interrupted: false)
+        interrupted: false, category: files.first?.category ?? .npm)
     case .restore(let entry):
       return CleanupReviewRequest(
         restoring: true, count: entry.count, bytes: entry.remainingBytes,
-        largest: entry.largestBlob, interrupted: !entry.inTrash)
+        largest: entry.largestBlob, interrupted: !entry.inTrash, category: entry.category)
     }
   }
 }
@@ -52,6 +52,8 @@ enum ReviewStatus: Equatable {
 /// Neither old scan entries nor model responses are accepted as file operations.
 @MainActor
 final class NPMCleanup: ObservableObject {
+  let journal: DecisionJournal
+  @Published private(set) var category: CleanupCategory = .npm
   @Published private(set) var files: [NPMBlob] = []
   @Published private(set) var receipts: [TrashReceipt] = []
   @Published private(set) var working: String?
@@ -63,12 +65,21 @@ final class NPMCleanup: ObservableObject {
 
   typealias SendReview = @Sendable (CleanupReviewer, String) async throws -> String
   private struct Approval {
+    let id: UUID
     let action: NPMOperation
     let scope: Scope
     let reviewer: CleanupReviewer
   }
   @Published private(set) var reviewStatus: ReviewStatus = .idle
   private var approval: Approval?
+  @Published private var yarnAcknowledgement: [NPMBlob]?
+  var yarnAcknowledged: Bool { yarnAcknowledgement != nil }
+
+  func acknowledgeYarnRisk(_ files: [NPMBlob], accepted: Bool) {
+    guard !busy, category == .yarn, reviewStatus == .idle else { return }
+    yarnAcknowledgement = accepted && !files.isEmpty ? files : nil
+  }
+
   private var pendingReview: Task<Void, Never>?
   private var reviewID: UUID?
   private let sendReview: SendReview?
@@ -90,35 +101,45 @@ final class NPMCleanup: ObservableObject {
   }
 
   init(
-    home: URL, trash: NPMTrash?, sendReview: SendReview? = nil,
+    home: URL, trash: NPMTrash?, journal: DecisionJournal? = nil, sendReview: SendReview? = nil,
     measure: @escaping @Sendable () throws -> Sample = { try Sample.measure() }
   ) {
     self.home = home
     self.trash = trash
+    self.journal = journal ?? DecisionJournal(directory: nil)
     self.sendReview = sendReview
     self.measure = measure
   }
 
-  static func coversCache(home: String, paths: [String]) -> Bool {
-    let roots = [
-      "", "/.npm", "/.npm/_cacache", "/.npm/_cacache/content-v2",
-      "/.npm/_cacache/content-v2/sha512",
-    ]
-    return roots.contains { suffix in
-      paths.contains(home + suffix) || paths.contains(home + suffix + "/")
+  static func coversCache(home: String, paths: [String], category: CleanupCategory = .npm) -> Bool {
+    let chain = category.root.reduce(into: [home]) { paths, component in
+      paths.append((paths.last ?? home) + "/" + component)
     }
+    return chain.contains { path in paths.contains(path) || paths.contains(path + "/") }
+  }
+
+  private func hasAccess(_ category: CleanupCategory, _ model: Monitor) -> Bool {
+    model.access.home == home.path
+      && model.access.scope.excluded(home.path + "/" + category.root.joined(separator: "/")) == nil
   }
 
   private func permitted(_ model: Monitor) -> Bool {
-    model.access.home == home.path && Self.coversCache(home: home.path, paths: model.paths)
-      && model.access.scope.excluded(home.path + "/.npm/_cacache") == nil
+    hasAccess(category, model)
+      && Self.coversCache(home: home.path, paths: model.paths, category: category)
   }
 
-  func prepare(_ model: Monitor, historyOnly: Bool) {
+  func choose(_ category: CleanupCategory) {
     guard !busy else { return }
     discardReview()
+    self.category = category
     files = []
     plan = nil
+  }
+
+  func prepare(_ model: Monitor, historyOnly: Bool, category selection: CleanupCategory? = nil) {
+    guard !busy else { return }
+    choose(selection ?? category)
+    let target = category
     outcome = nil
     error = nil
     allowed = permitted(model)
@@ -129,16 +150,20 @@ final class NPMCleanup: ObservableObject {
     let scope = Scope(model)
     let listFiles = !historyOnly && allowed && model.running == nil
     if !historyOnly && !listFiles {
-      error =
-        allowed
-        ? "Zaczekaj na zakończenie skanu i odśwież listę."
-        : "Pamięć npm jest poza zakresem. W ustawieniach skanu wybierz katalog domowy lub folder ~/.npm."
+      if !hasAccess(target, model) {
+        error = "Do sprawdzenia pip włącz „Pamięć podręczna” w zakładce Dostępy."
+      } else {
+        error =
+          allowed
+          ? "Zaczekaj na zakończenie skanu i odśwież listę."
+          : "Pamięć \(target.title) jest poza zakresem. W Ustawieniach wybierz katalog domowy lub folder tej pamięci."
+      }
     }
-    working = listFiles ? "Sprawdzam pliki npm…" : "Odczytuję historię…"
+    working = listFiles ? "Sprawdzam pliki \(target.title)…" : "Odczytuję historię…"
     canCancel = listFiles
     let worker = Task.detached(priority: .userInitiated) { [home] in
       let history = try trash.history()
-      let items = listFiles ? try NPMCache.inventory(home: home) : []
+      let items = listFiles ? try NPMCache.inventory(home: home, category: target) : []
       try Task.checkCancellation()
       return (history, items)
     }
@@ -168,13 +193,18 @@ final class NPMCleanup: ObservableObject {
     switch action {
     case .move(let selected):
       return plan == Scope(model) && permitted(model) && !selected.isEmpty
+        && (category != .yarn || yarnAcknowledgement == selected)
+        && selected.allSatisfy { $0.category == category }
         && Set(selected.map(\.id)).count == selected.count && Set(selected).isSubset(of: Set(files))
     case .restore(let receipt):
-      return receipt.canRestore && receipts.contains(receipt)
+      return receipt.canRestore && hasAccess(receipt.category, model) && receipts.contains(receipt)
     }
   }
 
   func discardReview() {
+    yarnAcknowledgement = nil
+    if let id = reviewID { try? journal.update(id: id, state: .cancelled) }
+    if let approval { try? journal.update(id: approval.id, state: .abandoned) }
     reviewID = nil
     pendingReview?.cancel()
     pendingReview = nil
@@ -192,6 +222,12 @@ final class NPMCleanup: ObservableObject {
     let scope = Scope(model)
     let id = UUID()
     let request = action.request
+    do {
+      try journal.begin(id: id, reviewer: reviewer, category: request.category, request: request)
+    } catch {
+      reviewStatus = .failed(Self.reason(error))
+      return
+    }
     reviewID = id
     reviewStatus = .waiting
     pendingReview = Task { [sendReview] in
@@ -220,18 +256,28 @@ final class NPMCleanup: ObservableObject {
         guard model.cleanupSheet != nil, model.cleanupReviewer == reviewer,
           Scope(model) == scope, valid(action, model)
         else {
+          try journal.update(id: id, state: .cancelled)
           reviewStatus = .blocked("Plan zmienił się podczas oceny. Sprawdź go ponownie.")
           return
         }
         switch try request.verdict(from: answer) {
         case .allow(let message):
-          approval = Approval(action: action, scope: scope, reviewer: reviewer)
+          try journal.update(id: id, state: .approved)
+          approval = Approval(id: id, action: action, scope: scope, reviewer: reviewer)
           reviewStatus = .accepted(message)
         case .block(let message):
+          let reason: DecisionBlock
+          switch answer {
+          case "BLOCK RISK": reason = .risk
+          case "BLOCK INVALID": reason = .invalid
+          default: reason = .uncertain
+          }
+          try journal.update(id: id, state: .blocked(reason))
           reviewStatus = .blocked(message)
         }
       } catch {
         guard reviewID == id else { return }
+        try? journal.update(id: id, state: .failed)
         reviewStatus = .failed(Self.reason(error))
       }
     }
@@ -254,35 +300,50 @@ final class NPMCleanup: ObservableObject {
   // nor a model response can substitute another selection or start an operation.
   private func execute(_ action: NPMOperation, model: Monitor) {
     guard !busy else { return }
-    let accepted = approval
-    discardReview()
+    var decisionID: UUID?
     guard let trash, valid(action, model) else {
+      discardReview()
       error = "Nie można potwierdzić wyboru. Po zakończeniu skanu odśwież listę i ponów wybór."
       return
     }
     if model.cleanupReviewer != .off {
-      guard model.cleanupSheet != nil, let accepted,
+      guard model.cleanupSheet != nil, let accepted = approval,
         accepted.reviewer == model.cleanupReviewer, accepted.scope == Scope(model),
         accepted.action == action
       else {
+        discardReview()
         error = "Potrzebna jest pozytywna ocena tego planu. Sprawdź go ponownie."
         return
       }
+      do {
+        try journal.update(id: accepted.id, state: .executing)
+      } catch {
+        discardReview()
+        self.error = Self.reason(error)
+        return
+      }
+      decisionID = accepted.id
+      approval = nil
     }
+    discardReview()
     switch action {
     case .move(let selected):
-      perform(trash, restoring: nil, model: model) { try trash.move(selected) }
+      perform(trash, restoring: nil, model: model, decisionID: decisionID) {
+        try trash.move(selected)
+      }
     case .restore(let saved):
-      perform(trash, restoring: saved, model: model) { try trash.restore(saved) }
+      perform(trash, restoring: saved, model: model, decisionID: decisionID) {
+        try trash.restore(saved)
+      }
     }
   }
 
   private func perform(
-    _ trash: NPMTrash, restoring previous: TrashReceipt?, model: Monitor,
+    _ trash: NPMTrash, restoring previous: TrashReceipt?, model: Monitor, decisionID: UUID?,
     action: @escaping @Sendable () throws -> TrashReceipt
   ) {
     let expectedDisk = model.live?.disk
-    working = previous == nil ? "Sprawdzam wybór i przenoszę do Kosza…" : "Przywracam pliki npm…"
+    working = previous == nil ? "Sprawdzam wybór i przenoszę do Kosza…" : "Przywracam pliki…"
     error = nil
     outcome = nil
     plan = nil
@@ -309,7 +370,22 @@ final class NPMCleanup: ObservableObject {
         finish()
         if model.cleanupSheet == nil { close(model) }
       }
-      do { outcome = try await worker.value } catch { self.error = Self.reason(error) }
+      let state: DecisionState
+      do {
+        let result = try await worker.value
+        outcome = result
+        state =
+          result.warning == nil
+          ? .completed(bytes: result.bytes, change: result.change) : .uncertain
+      } catch {
+        self.error = Self.reason(error)
+        state = .executionFailed
+      }
+      if let decisionID {
+        do { try journal.update(id: decisionID, state: state) } catch {
+          self.error = "Nie zapisano wyniku w dzienniku AI. Sprawdź historię porządków."
+        }
+      }
       canCancel = false
       do { receipts = try await Task.detached { try trash.history() }.value } catch {
         self.error = Self.reason(error)
