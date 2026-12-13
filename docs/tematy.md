@@ -2,11 +2,19 @@
 
 [Uruchomienie](../README.md) · [Plan funkcji i prac](droga-do-1.0.md) · [Plan weryfikacji](plan.md) · [GitHub Issues](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
-**[0.10.0 · Build 13](https://github.com/SzymonPaczos/MyCleanMacTool/commit/0860383) · macOS 14+ · wersja testowa**
+**[0.11.0 · Build 14](https://github.com/SzymonPaczos/MyCleanMacTool/commit/20c1dd5) · macOS 14+ · wersja testowa**
 
-Weryfikacja lokalna obejmuje 110 testów Swift, 11 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
+Weryfikacja lokalna obejmuje 140 testów Swift, 11 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
 
 **Ile miejsca można odzyskać i na czym?** W Auto Care użytkownik uruchamia skan, odczytuje szacunek i otwiera największą kategorię lub ranking folderów. Widok **Zajętość dysku** odpowiada na drugie pytanie o to, co zmieniło się między pomiarami, np. po instalacji zależności i kompilacji projektu.
+
+## Analiza i pierwsze porządki
+
+[Asystent skanu #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) otwiera się w górnym pasku. [Zakres danych i ograniczenia](agenci.md#asystent-skanu) opisują pytanie przez Codex, obserwację do trzech skanów przez 30 minut oraz kopiowanie raportu dla innego agenta. W zainstalowanej aplikacji sprawdzono przycisk i otwarcie panelu w tle. Klienta sprawdzono na koncie z fikcyjnym pomiarem. Ograniczenia sesji, zmianę zakresu i anulowanie przetestowano z klientem zastępczym.
+
+**3A.** W Auto Care przy wybranym lokalnym folderze `.build` można sprawdzić zawartość przed porządkami. [Próba 75 projektów](../tests/MyCleanMacToolTests/SwiftProductReviewTests.swift) potwierdziła ograniczenie rankingu do 30 pozycji. W 15 projektach ręcznie dodany plik `.o` spełniał regułę tak samo jak produkt kompilacji. Nazwa i położenie nie potwierdzają pochodzenia. Żaden katalog nie uzyskał zgody na przeniesienie.
+
+**0A.** [Symulacja w katalogu tymczasowym](proba-pomiaru.md) objęła trzy miary miejsca, sprawdzenie tożsamości i treści po przywróceniu oraz konflikt nazwy. Systemowy Kosz pozostaje do sprawdzenia na izolowanym koncie.
 
 ## Miejsca w wersji testowej
 
@@ -18,9 +26,9 @@ Weryfikacja lokalna obejmuje 110 testów Swift, 11 testów ścieżek UX, 5 test�
 
 [Plan do 1.0](droga-do-1.0.md) uwzględnia [recenzję pierwszego szkicu przez Claude Fable 5.2](droga-do-1.0.md#wnioski-z-recenzji-planu). Odbiór wymaga osobnego sprawdzenia czasu i skutków działania na Macu. Sam rozmiar pozycji w Koszu nie dowodzi wzrostu wolnego miejsca.
 
-1. **Eksperymenty 0A i 3A.** Na odizolowanych danych porównać trzy pomiary wolumenu i sprawdzić, czy da się potwierdzić pochodzenie wszystkich plików w jednym katalogu produktów SwiftPM. [Próby 32–42](plan.md#pierwsze-porządki-w-auto-care) opisują oczekiwane zachowanie. Operacje na plikach pozostają wyłączone.
+1. **Eksperymenty 0A i 3A.** Na izolowanym koncie powtórzyć pomiar z systemowym Koszem. Dla małego katalogu produktów jednego celu SwiftPM sprawdzić manifest kompilacji, ignorowanie przez Git i wykrywanie zmian ręcznych. Przy braku dowodów zawęzić regułę lub wybrać inną kategorię. [Próby 32–42](plan.md#pierwsze-porządki-w-auto-care) opisują oczekiwane zachowanie. Operacje na plikach pozostają wyłączone.
 2. **Równolegle 1A, 2A i 2B.** Porównać [oba działające układy z pięcioma osobami](nawigacja.md#jak-sprawdzić-wariant-przed-wdrożeniem), sprawdzić granice odczytu i zebrać pomiary bazowe monitoringu. Zachować możliwość wyboru klasycznego paska na czas prób.
-3. **Pierwsza demonstracja.** Pokazać wynik testu nawigacji, zgodność listy z regułą i różnicę między przeniesieniem a zmianą wolnego miejsca. Kolejny krok to plan z pustym wyborem i podglądem bez zmiany plików.
+3. **Droga do pierwszej operacji.** Po kwalifikacji jednej kategorii przygotować podgląd z pustym wyborem (3B). Następnie sprawdzić dziennik i przerwanie w symulatorze (4A), bilans (5A) i przywracanie bez nadpisywania na izolowanym koncie (4B). Wydanie dla użytkowników zależy od wyników tych prób.
 
 [Pomiar efektu #8](https://github.com/SzymonPaczos/MyCleanMacTool/issues/8) · [Próba menu #9](https://github.com/SzymonPaczos/MyCleanMacTool/issues/9) · [Plan SwiftPM #10](https://github.com/SzymonPaczos/MyCleanMacTool/issues/10) · [Przywracanie #11](https://github.com/SzymonPaczos/MyCleanMacTool/issues/11)
 
@@ -60,6 +68,6 @@ Po wdrożeniu trzech widoków z prototypu Claude Design rozdzielono skan i histo
 | Time Machine | Dziś widoczne są daty migawek. Na testowych kopiach porównać ten sam folder i oznaczyć źródło, wykluczenia oraz braki. Sama data nie odtwarza dawnej zajętości wolumenu. |
 | [Kopia według planu #2](https://github.com/SzymonPaczos/MyCleanMacTool/issues/2) | Na danych jednorazowych sprawdzić integralność kopii, kolizję nazw i wznowienie po przerwaniu. Zachować źródło. |
 | [Lokalna analiza treści #6](https://github.com/SzymonPaczos/MyCleanMacTool/issues/6) | Porównać trafność klasyfikacji z regułami według rozszerzeń na przykładowym zbiorze. Analiza treści wymaga osobnego wyboru. |
-| [Opcjonalny asystent #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) | Przetestować rozmowę z wybranym agentem i widoczną nawigację z możliwością przerwania. [Prototyp wymiany notatek](agenci.md) działa osobno i nie wymaga zmiany układu projektów. |
+| [Opcjonalny asystent #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) | Rozszerzyć integrację o innych dostawców i agenta lokalnego. Sprawdzić cofnięcie zgody przy zmianie klienta, widoczną historię działań i przerwanie w trakcie nawigacji. [Prototyp wymiany notatek](agenci.md) działa osobno i nie wymaga zmiany układu projektów. |
 | Poczta i chmury | Oddzielić lokalną kopię od stanu konta. Sprawdzić zachowanie przy braku sieci i cofnięciu zgody. |
 | [Inne platformy](platformy.md) | Po sprawdzeniu scenariusza na Macu ocenić osobno możliwości Windows, iOS, iPadOS i Androida. |
