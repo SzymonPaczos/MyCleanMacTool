@@ -10,7 +10,7 @@ W [Resources/Info.plist](../Resources/Info.plist) zapisujemy dwa numery. **Wersj
 
 Każdy człon wersji jest osobną liczbą całkowitą. Po 0.9.0 mogą pojawić się 0.10.0, 0.11.0 i kolejne wydania testowe. O przejściu na 1.0.0 decyduje gotowość produktu. [Propozycja kryteriów](droga-do-1.0.md) opisuje zakres do sprawdzenia.
 
-Wersja 0.9.0 ma **Build 12**. Kolejna udostępniona kompilacja robocza otrzyma **Build 13**, następna 14 itd. Licznik rośnie także przy zmianie wersji. Jedna wersja może mieć kilka kompilacji, jak 0.6.0 z numerami 8 i 9.
+Wersja 0.9.0 ma **Build 12**. Wersja 0.10.0 ma **Build 13**. Kolejna udostępniona kompilacja otrzyma Build 14. Licznik rośnie także przy zmianie wersji. Jedna wersja może mieć kilka kompilacji, jak 0.6.0 z numerami 8 i 9.
 
 Numer zwiększamy w pliku źródłowym przed przygotowaniem kolejnego pakietu do dystrybucji. Zmiany w kodzie, lokalne próby kompilacji i `swift test` nie wymagają zmiany numeru.
 

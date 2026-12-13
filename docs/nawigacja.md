@@ -1,3 +1,64 @@
+# Nawigacja w MyCleanMacTool 0.10.0
+
+**Wersja testowa.** Układ według miejsc jest już dostępny i domyślnie włączony. Wybierz **MacBook** lub **Ten Mac**, aby otworzyć wykres zajętości. Obok znajdziesz Foldery, Projekty i Autostart. **Projekty** są też domyślnie przypięte do Ulubionych. W [menu Widok](../Sources/MyCleanMacTool/App.swift) służy do tego opcja **Przypnij Projekty**.
+
+Aby przywrócić pasek z dziesięcioma zakładkami, wyłącz **Widok › Grupuj według miejsc**. Obie opcje są też w menu „Opcje paska bocznego”. W obu układach menu Widok zawiera wszystkie zakładki, w tym iCloud Drive i Dyski zewnętrzne.
+
+## Miejsca i powiązane działania
+
+```mermaid
+flowchart LR
+  P["Pasek boczny"] --> A["Auto Care"]
+  P --> M["MacBook lub Ten Mac"]
+  subgraph Mac["Widoki Maca"]
+    direction TB
+    U["Zajętość"]
+    F["Foldery"]
+    D["Projekty"]
+    S["Autostart"]
+    U -->|"Tabela pomiarów"| T["Monitoring"]
+    U --> H["Diagnostyka"]
+  end
+  M -->|"Domyślnie"| U
+  M --> F & D & S
+  P -. "Ulubione" .-> D
+  P --> C["iCloud Drive · Na tym Macu"]
+  C -->|"Po włączeniu dostępu"| R["Zmierz lokalne kopie"]
+  C -. "Przejdź do Dostępów" .-> X["Dostępy"]
+  P --> E["Nazwa podłączonego dysku"]
+  E --> B["Przejrzyj foldery…"]
+  E --> K["Zaproponuj porządek…"]
+  P --> X
+  P --> Y["Ustawienia"]
+  classDef entry fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+  classDef local fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+  classDef source fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+  class P,A,X,Y entry
+  class M,U,F,D,S,T,H local
+  class C,R,E,B,K source
+```
+
+Przerywane strzałki pokazują skróty. [iCloud Drive](../Sources/MyCleanMacTool/CloudSpace.swift) mierzy lokalne kopie na żądanie. Są już częścią zajętości Maca. Po wybraniu [dysku zewnętrznego](../Sources/MyCleanMacTool/ExternalSpace.swift) wskazujesz folder do odczytu lub przygotowania planu. Sam wybór miejsca nie uruchamia skanu.
+
+## Sześć zadań w wersji testowej
+
+Liczby wynikają z [kodu paska i zakładek](../Sources/MyCleanMacTool/Places.swift). Zaczynamy w Auto Care z widocznym paskiem, bez aktywnego skanu. Przyjmujemy te same przykładowe dane w obu układach, okres 24 godzin, przypięte Projekty i początkowo wybrane Pobrane w Dostępach. Liczymy kliknięcia do celu bez przewijania i decyzji macOS.
+
+| Cel | Według miejsc | Poprzedni pasek |
+|---|---|---|
+| Znaleźć skok zajętości na wykresie | **1** · MacBook lub Ten Mac | **1** · Zajętość dysku |
+| Otworzyć listę usług w tle | **2** · MacBook lub Ten Mac → Autostart | **1** · Autostart |
+| Sprawdzić rozmiar zależności npm po skanie | **1** · Projekty | **1** · Projekty |
+| Rozpoznać wcześniejszą odmowę dostępu do lokalnych kopii, bez wyniku skanu | **1** · iCloud Drive | **2** · Dostępy → iCloud Drive |
+| Otworzyć wybór folderu do uporządkowania na jednym z dwóch dysków, bez planu | **2** · nazwa dysku → Zaproponuj porządek… | **2** · Archiwum → Zaproponuj porządek… |
+| Znaleźć harmonogram pomiarów | **1** · Ustawienia | **1** · Ustawienia |
+
+Po odpięciu Projektów droga z Auto Care wydłuża się do dwóch kliknięć przez Maca. W przypadku iCloud pierwszy ekran pokazuje stan odmowy. Szczegóły testu otwiera drugie kliknięcie w „Przejdź do Dostępów”.
+
+**Pilotaż z pięcioma osobami pozostaje przed nami.** W obu układach tej samej wersji sprawdzimy [zadania bez podpowiedzi i kryteria decyzji](#jak-sprawdzić-wariant-przed-wdrożeniem). Poniżej zachowujemy opis 0.9.0 i pierwotny projekt porównania. Różnica względem projektu dotyczy m.in. domyślnego przypięcia Projektów.
+
+---
+
 # Nawigacja w MyCleanMacTool 0.9.0
 
 Jak przejść od skoku zajętości dysku do folderu, który warto sprawdzić? Poniższe mapy opisują [kod okna i menu](../Sources/MyCleanMacTool/App.swift). To analiza kodu. Nie badano czasu wykonania ani tego, czy użytkownicy odnajdują działania bez podpowiedzi.

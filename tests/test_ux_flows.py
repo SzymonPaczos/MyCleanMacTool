@@ -139,6 +139,22 @@ class UXFlowsTest(unittest.TestCase):
             with self.subTest(scenario=scenario):
                 self.assertTrue(ux_flows.path_cell(paths, scenario, costs).startswith(f"**{expected}**"))
 
+    def test_places_compares_the_same_six_goals_with_projects_pinned(self):
+        data = json.loads((ux_flows.DOCS / "miejsca-przejscia.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(data["products"]), 2)
+        keys = ["usage", "startup", "projects", "cloud", "archive", "settings"]
+        self.assertEqual(list(data["scenarios"]), keys)
+        for product, expected in zip(data["products"], ([1, 1, 1, 2, 2, 1], [1, 2, 1, 1, 2, 1])):
+            costs = ux_flows.graph(product, data["scenarios"])
+            for key, count in zip(keys, expected):
+                cell = ux_flows.path_cell(product["paths"], key, costs)
+                self.assertTrue(cell.startswith(f"**{count}** · A→"), cell)
+        self.assertEqual(costs["A", "B"] + costs["B", "D"], 2)
+        text = ux_flows.render(data, places=True)
+        self.assertIn("miejsca-przejscia.json", text)
+        self.assertIn("--places --check", text)
+        self.assertEqual(text.count("```mermaid"), 2)
+
     def test_split_maps_show_each_edge_once_and_keep_shared_destinations(self):
         self.product.update(choices=["B"], zones={"Start": ["A"], "Wynik": ["B", "C"]},
                             splitByZone=True)

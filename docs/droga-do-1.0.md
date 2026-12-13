@@ -1,10 +1,12 @@
 # Plan produktu i prac na macOS
 
-[Stan 0.9.0](tematy.md) · [Porównanie z CleanMyMac](porownanie-cleanmymac.md) · [Kryteria i próby](plan.md) · [Zgłoszenia](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
+[Stan prac](tematy.md) · [Porównanie z CleanMyMac](porownanie-cleanmymac.md) · [Kryteria i próby](plan.md) · [Zgłoszenia](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
 **Cel 1.0.** Wyjaśnić zmianę zajętości na Macu programisty, pozwolić odłożyć do Kosza sprawdzone produkty kompilacji i zmierzyć efekt. Użytkownik może je przywrócić, dopóki są dostępne. Nie obiecujemy natychmiastowego odzysku miejsca. Główny przebieg działa lokalnie, bez konta i bez AI.
 
 **Punkt wyjścia.** W 0.9.0 działają skan, szacunek, historia, diagnostyka projektów, podgląd autostartu i eksport planu archiwum. Aplikacja nie zmienia skanowanych plików. Przyjęty wygląd Auto Care i pozostałych ekranów zachowujemy. Poniższe prace są planem. Wariant menu i pierwsza kategoria do porządkowania wymagają sprawdzenia.
+
+**Postęp po 0.9.0.** W wersji 0.10.0 testujemy [oba układy nawigacji](nawigacja.md) w aplikacji. Etap 1A czeka na porównanie z użytkownikami. Część techniczną 1B udostępniliśmy wcześniej, żeby można było sprawdzić przejścia bezpośrednio w SwiftUI. Decyzja o docelowym układzie pozostaje otwarta.
 
 **Od czego zaczynamy.** Na izolowanym koncie porównać wolne miejsce przed operacją, po przeniesieniu i po późniejszej zmianie zawartości Kosza poza aplikacją. Równolegle sprawdzić, czy da się bezpiecznie rozpoznać choć jeden katalog produktów. Jeżeli któryś eksperyment podważy założenia, zmienić zakres przed rozwijaniem interfejsu operacji.
 

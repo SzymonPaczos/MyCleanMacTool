@@ -1,0 +1,45 @@
+{
+  "method": "Każde zadanie zaczyna się w Auto Care z widocznym paskiem i bez trwającego skanu. Liczbę kliknięć ustaliliśmy na podstawie kodu. Pomijamy skróty i przewijanie. Nie mierzyliśmy czasu ani nie prowadziliśmy prób z użytkownikami. Zakładamy gotowy wykres za 24 godziny, wynik npm, ostatnią odmowę odczytu iCloud Drive oraz dwa podłączone nośniki bez planu. W zadaniu z archiwum kończymy na otwarciu okna wyboru folderu. Kropka w macierzy oznacza brak bezpośredniej krawędzi w modelu.",
+  "scenarios": {
+    "usage": "Zobaczyć wykres zajętości z 24 godzin",
+    "startup": "Otworzyć listę wpisów autostartu",
+    "projects": "Sprawdzić rozmiar zależności npm po skanie",
+    "cloud": "Otworzyć stan dostępu do lokalnych kopii iCloud Drive",
+    "archive": "Rozpocząć wybór folderu do uporządkowania",
+    "settings": "Otworzyć ustawienia częstotliwości pomiarów"
+  },
+  "products": [
+    {
+      "name": "Klasyczny pasek",
+      "source": "Pasek zawiera dziesięć dawnych zakładek. W [Dostępach](../Sources/MyCleanMacTool/AccessScreen.swift) początkowo wybrano Pobrane. Z [Archiwum](../Sources/MyCleanMacTool/ArchiveScreen.swift) otwieramy ogólne okno wyboru folderu. Dopiero w tym oknie wskażemy nośnik.",
+      "nodes": {"A":"Auto Care","B":"Wykres","C":"Lista wpisów","D":"Rozmiary zależności","E":"Dostępy","F":"Stan iCloud Drive","G":"Archiwum","H":"Wybór folderu","I":"Harmonogram"},
+      "edges": [
+        ["A","B",1,"Zajętość dysku"],
+        ["A","C",1,"Autostart"],
+        ["A","D",1,"Projekty"],
+        ["A","E",1,"Dostępy"],
+        ["E","F",1,"iCloud Drive"],
+        ["A","G",1,"Archiwum"],
+        ["G","H",1,"Zaproponuj porządek…"],
+        ["A","I",1,"Ustawienia"]
+      ],
+      "paths": {"usage":["A","B"],"startup":["A","C"],"projects":["A","D"],"cloud":["A","E","F"],"archive":["A","G","H"],"settings":["A","I"]}
+    },
+    {
+      "name": "Miejsca",
+      "source": "[Projekty są domyślnie przypięte](../Sources/MyCleanMacTool/Places.swift). Po odpięciu można je otworzyć przez Maca w dwóch krokach (A→B→D). Na notebooku zamiast „Ten Mac” widać „MacBook”. [iCloud Drive](../Sources/MyCleanMacTool/CloudSpace.swift) pokazuje stan lokalny. [Wybór dysku](../Sources/MyCleanMacTool/ExternalSpace.swift) poprzedza otwarcie okna wyboru folderu na tym nośniku.",
+      "nodes": {"A":"Auto Care","B":"Wykres","C":"Lista wpisów","D":"Rozmiary zależności","F":"Stan iCloud Drive","G":"Wybrany dysk","H":"Wybór folderu","I":"Harmonogram"},
+      "edges": [
+        ["A","B",1,"Ten Mac"],
+        ["B","C",1,"Autostart"],
+        ["A","D",1,"Projekty w Ulubionych"],
+        ["B","D",1,"Projekty"],
+        ["A","F",1,"iCloud Drive"],
+        ["A","G",1,"Nazwa dysku"],
+        ["G","H",1,"Zaproponuj porządek…"],
+        ["A","I",1,"Ustawienia"]
+      ],
+      "paths": {"usage":["A","B"],"startup":["A","B","C"],"projects":["A","D"],"cloud":["A","F"],"archive":["A","G","H"],"settings":["A","I"]}
+    }
+  ]
+}

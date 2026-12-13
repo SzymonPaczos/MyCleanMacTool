@@ -2,18 +2,24 @@
 
 [Uruchomienie](../README.md) · [Plan funkcji i prac](droga-do-1.0.md) · [Plan weryfikacji](plan.md) · [GitHub Issues](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
-**[0.9.0](https://github.com/SzymonPaczos/MyCleanMacTool/commit/3aef4fb) · macOS 14+ · wersja testowa**
+**[0.10.0 · Build 13](https://github.com/SzymonPaczos/MyCleanMacTool/commit/0860383) · macOS 14+ · wersja testowa**
 
-Weryfikacja lokalna obejmuje 91 testów Swift, 10 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
+Weryfikacja lokalna obejmuje 110 testów Swift, 11 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
 
 **Ile miejsca można odzyskać i na czym?** W Auto Care użytkownik uruchamia skan, odczytuje szacunek i otwiera największą kategorię lub ranking folderów. Widok **Zajętość dysku** odpowiada na drugie pytanie o to, co zmieniło się między pomiarami, np. po instalacji zależności i kompilacji projektu.
+
+## Miejsca w wersji testowej
+
+[Zgłoszenie #9](https://github.com/SzymonPaczos/MyCleanMacTool/issues/9) pozostaje otwarte do pilotażu. Nowy układ jest domyślny, a **Widok › Grupuj według miejsc** pozwala przełączać oba działające warianty. [Sześć tras](miejsca-przejscia.md) porównano na podstawie kodu. Stan dostępu iCloud jest o jedno kliknięcie bliżej, Autostart o jedno dalej. Projekty są domyślnie przypięte. Filtry i zaznaczenia pozostają w pamięci na czas sesji okna.
+
+[Próby iCloud Drive](../tests/MyCleanMacToolTests/CloudSpaceTests.swift) obejmują fikcyjny folder, brak i cofnięcie dostępu, odwołanie odczytu oraz zachowanie ostatniego wyniku po błędzie. [Próby dysków](../tests/MyCleanMacToolTests/ExternalSpaceTests.swift) obejmują symulację podłączenia, zmiany nazwy, odłączenia, niejednoznacznych identyfikatorów i wymiany nośnika. Do sprawdzenia na koncie testowym pozostają prawdziwa synchronizacja i fizyczne nośniki.
 
 ## Najbliższe prace
 
 [Plan do 1.0](droga-do-1.0.md) uwzględnia [recenzję pierwszego szkicu przez Claude Fable 5.2](droga-do-1.0.md#wnioski-z-recenzji-planu). Odbiór wymaga osobnego sprawdzenia czasu i skutków działania na Macu. Sam rozmiar pozycji w Koszu nie dowodzi wzrostu wolnego miejsca.
 
 1. **Eksperymenty 0A i 3A.** Na odizolowanych danych porównać trzy pomiary wolumenu i sprawdzić, czy da się potwierdzić pochodzenie wszystkich plików w jednym katalogu produktów SwiftPM. [Próby 32–42](plan.md#pierwsze-porządki-w-auto-care) opisują oczekiwane zachowanie. Operacje na plikach pozostają wyłączone.
-2. **Równolegle 1A, 2A i 2B.** Porównać [wariant z miejscami](nawigacja.md#jak-sprawdzić-wariant-przed-wdrożeniem) z obecnym układem, sprawdzić granice odczytu i zebrać pomiary bazowe monitoringu. Zachować ścieżkę 0.9.0 na czas prób.
+2. **Równolegle 1A, 2A i 2B.** Porównać [oba działające układy z pięcioma osobami](nawigacja.md#jak-sprawdzić-wariant-przed-wdrożeniem), sprawdzić granice odczytu i zebrać pomiary bazowe monitoringu. Zachować możliwość wyboru klasycznego paska na czas prób.
 3. **Pierwsza demonstracja.** Pokazać wynik testu nawigacji, zgodność listy z regułą i różnicę między przeniesieniem a zmianą wolnego miejsca. Kolejny krok to plan z pustym wyborem i podglądem bez zmiany plików.
 
 [Pomiar efektu #8](https://github.com/SzymonPaczos/MyCleanMacTool/issues/8) · [Próba menu #9](https://github.com/SzymonPaczos/MyCleanMacTool/issues/9) · [Plan SwiftPM #10](https://github.com/SzymonPaczos/MyCleanMacTool/issues/10) · [Przywracanie #11](https://github.com/SzymonPaczos/MyCleanMacTool/issues/11)
@@ -45,7 +51,7 @@ Weryfikacja lokalna obejmuje 91 testów Swift, 10 testów ścieżek UX, 5 testó
 
 [Audyt macOS](audyt-macos.md) obejmuje obsługę niepełnego skanu, koszt odtworzenia danych i powrót klawiaturą. [Mapa Autostartu](autostart-przejscia.md) opisuje 19 scenariuszy. W teście z użytkownikiem warto sprawdzić, czy odróżnia on zadeklarowaną godzinę startu od faktycznego wykonania zadania.
 
-Po wdrożeniu trzech widoków z prototypu Claude Design rozdzielono skan i historię dysku. [Test układu](../tests/MyCleanMacToolTests/LayoutTests.swift) mierzy cztery ekrany przy dwóch szerokościach. [Test całego okna](../tests/MyCleanMacToolTests/WorkspaceLayoutTests.swift) sprawdza 40 wariantów przy minimalnym rozmiarze. Obejmuje dziesięć zakładek z danymi i bez danych w obu motywach. [Testy skanera](../tests/MyCleanMacToolTests/ScanActivityTests.swift) sprawdzają zmianę nazwy, pominięcia i przerwanie pracy, a [testy Auto Care](../tests/MyCleanMacToolTests/CareStageTests.swift) obejmują ograniczenie ruchu.
+Po wdrożeniu trzech widoków z prototypu Claude Design rozdzielono skan i historię dysku. [Test układu](../tests/MyCleanMacToolTests/LayoutTests.swift) mierzy cztery ekrany przy dwóch szerokościach. [Test całego okna](../tests/MyCleanMacToolTests/WorkspaceLayoutTests.swift) sprawdza 48 wariantów przy minimalnym rozmiarze. Obejmuje dwanaście widoków z danymi i bez danych w obu motywach. [Testy miejsc](../tests/MyCleanMacToolTests/PlacesTests.swift) sprawdzają też oba paski i stan odłączenia dysku. [Testy skanera](../tests/MyCleanMacToolTests/ScanActivityTests.swift) sprawdzają zmianę nazwy, pominięcia i przerwanie pracy, a [testy Auto Care](../tests/MyCleanMacToolTests/CareStageTests.swift) obejmują ograniczenie ruchu.
 
 ## Dalsze kierunki
 

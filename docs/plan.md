@@ -20,6 +20,8 @@ Polecenie `swift test` uruchamia testy pakietu. Pojedynczy zestaw można wybrać
 
 [Mapa Autostartu](autostart-przejscia.md) ma osobny [graf](autostart-przejscia.json). Do generowania i sprawdzania dodaj opcję `--startup`. [Testy zapytań](../tests/MyCleanMacToolTests/StartupExplanationTests.swift) sprawdzają żądanie na fikcyjnych danych bez połączenia z usługą.
 
+[Porównanie sześciu tras przez miejsca](miejsca-przejscia.md) powstaje z [osobnego grafu](miejsca-przejscia.json). Do generowania i sprawdzania dodaj opcję `--places`. Próbę obu układów przeprowadź w tej samej kompilacji, przełączając **Widok › Grupuj według miejsc**.
+
 ## Próby ręczne na macOS
 
 Użyj osobnego konta testowego, przykładowych danych i pakietu zbudowanego przez `./scripts/build.sh debug`. Zanotuj wersję systemu, wersję aplikacji, zakres i wynik każdej próby. Do zgłoszenia wystarczą kroki odtworzenia i zaobserwowane zachowanie.

@@ -119,12 +119,22 @@ def section(product, costs):
     ))
 
 
-def render(data, startup=False):
-    scenarios = data["scenarios"]
-    products = [(product, graph(product, scenarios)) for product in data["products"]]
-    if not products or not scenarios:
-        raise ValueError("Brak produktów lub scenariuszy")
-    lines = [
+def options(startup, places):
+    if startup and places:
+        raise ValueError("Wybierz jedną mapę UX")
+    if places:
+        return "miejsca-przejscia", " --places"
+    return ("autostart-przejscia", " --startup") if startup else ("przejscia", "")
+
+
+def introduction(data, startup, places):
+    if places:
+        return [
+            "# Klasyczny pasek i Miejsca · MyCleanMacTool 0.10.0", "",
+            "[Zadania i plan próby](nawigacja.md) · [Kod paska](../Sources/MyCleanMacTool/App.swift)", "",
+            data["method"], "",
+        ]
+    return [
         "# Autostart · od listy do wyjaśnienia", "",
         "[Jak czytać wpisy i chronić dane](autostart.md) · "
         "[Mapa skanowania dysku](przejscia.md)", "",
@@ -147,13 +157,22 @@ def render(data, startup=False):
         "przejścia w opisanym grafie. Niektóre drogi są dostępne tylko przy określonym stanie skanu.",
         "",
     ]
+
+
+def render(data, startup=False, places=False):
+    scenarios = data["scenarios"]
+    products = [(product, graph(product, scenarios)) for product in data["products"]]
+    if not products or not scenarios:
+        raise ValueError("Brak produktów lub scenariuszy")
+    lines = introduction(data, startup, places)
     rows = ([label, *(path_cell(p["paths"], key, costs) for p, costs in products)]
             for key, label in scenarios.items())
     lines.extend(table(["Scenariusz", *(p["name"] for p, _ in products)], rows))
     for product, costs in products:
         lines.extend(section(product, costs))
-    source = "autostart-przejscia.json" if startup else "przejscia.json"
-    command = "python3 -B scripts/ux_flows.py" + (" --startup" if startup else "")
+    stem, flag = options(startup, places)
+    source = stem + ".json"
+    command = "python3 -B scripts/ux_flows.py" + flag
     lines.extend((
         "", "## Aktualizacja", "",
         f"Edytuj [graf i scenariusze]({source}). Każde przejście zawiera stan początkowy, "
@@ -165,14 +184,13 @@ def render(data, startup=False):
     return "\n".join(lines)
 
 
-def generate(directory, check, startup=False):
-    stem = "autostart-przejscia" if startup else "przejscia"
+def generate(directory, check, startup=False, places=False):
+    stem, flag = options(startup, places)
     source = directory / (stem + ".json")
     target = directory / (stem + ".md")
-    content = render(json.loads(source.read_text(encoding="utf-8")), startup=startup)
+    content = render(json.loads(source.read_text(encoding="utf-8")), startup=startup, places=places)
     if check:
         if not target.is_file() or target.read_bytes() != content.encode("utf-8"):
-            flag = " --startup" if startup else ""
             raise ValueError(f"Odśwież docs/{target.name} poleceniem python3 -B scripts/ux_flows.py{flag}")
     else:
         target.write_text(content, encoding="utf-8")
@@ -180,10 +198,12 @@ def generate(directory, check, startup=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--startup", action="store_true", help="Wybierz osobną mapę Autostartu")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--places", action="store_true", help="Porównaj układy paska bocznego")
+    modes.add_argument("--startup", action="store_true", help="Wybierz osobną mapę Autostartu")
     parser.add_argument("--check", action="store_true", help="Sprawdź zgodność bez zapisu")
     try:
         args = parser.parse_args()
-        generate(DOCS, args.check, startup=args.startup)
+        generate(DOCS, args.check, startup=args.startup, places=args.places)
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         sys.exit(f"Błąd grafu UX: {error}")

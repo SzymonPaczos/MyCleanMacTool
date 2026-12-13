@@ -2,7 +2,7 @@
 
 **Ile miejsca można odzyskać na Macu?** MyCleanMacTool pokazuje, ile zajmują pamięci podręczne i pliki kompilacji. Osobny wykres pomaga sprawdzić, co zmieniło się od ostatniej instalacji zależności lub kompilacji projektu.
 
-**0.9.0 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Pomiary zostają na Macu. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
+**0.10.0 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Pomiary zostają na Macu. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
 
 [Stan prac](docs/tematy.md) · [Wyniki CI](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) · [Scenariusze testowe](docs/plan.md) · [Zgłoszenia na GitHubie](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
@@ -18,6 +18,14 @@ open .build/MyCleanMacTool.app
 ```
 
 [Skrypt](scripts/build.sh) składa pakiet dla bieżącego Maca i weryfikuje lokalny podpis ad hoc. Pakiet nie ma notaryzacji Apple. Wariant `./scripts/build.sh debug` tworzy `MyCleanPreview.app` z osobnymi preferencjami i historią w katalogu tymczasowym.
+
+## Miejsca
+
+**Auto Care** pozostaje pierwszą pozycją paska. Wybierz **MacBook** lub **Ten Mac**, aby otworzyć wykres zajętości. Nad wykresem można przejść do Folderów, Projektów i Autostartu. Tabela pomiarów i Diagnostyka są przy wykresie.
+
+- **iCloud Drive** pokazuje stan dostępu. Po udanym teście w Dostępach wybierz „Zmierz lokalne kopie”. Skan obejmuje folder iCloud Drive na Macu i pomija elementy oznaczone jako zdalne. Wynik nie określa wykorzystania limitu konta.
+- **Podłączony dysk** ma własny wiersz z nazwą. Wybierz go, a potem „Przejrzyj foldery…” lub „Zaproponuj porządek…”. Samo otwarcie miejsca nie rozpoczyna odczytu zawartości. Pasek rozpoznaje lokalne dyski zewnętrzne i wymienne z jednoznacznym identyfikatorem. Inny folder można wskazać przez **Widok › Archiwum**.
+- **Projekty** są domyślnie przypięte. Kliknij pinezkę w tym widoku, aby zmienić ustawienie. Poprzedni układ przywrócisz, wyłączając **Widok › Grupuj według miejsc** lub korzystając z menu obok nazwy aplikacji.
 
 ## Pierwszy skan
 
@@ -82,6 +90,7 @@ python3 -B tests/test_notes.py
 python3 -B tests/test_ux_flows.py
 python3 -B scripts/ux_flows.py --check
 python3 -B scripts/ux_flows.py --startup --check
+python3 -B scripts/ux_flows.py --places --check
 ```
 
 [Testy Swift](tests/MyCleanMacToolTests) obejmują m.in. porównywalność skanów, ponowne otwarcie bazy, dowiązania, zagnieżdżone zależności, utratę dostępu i plan archiwum. Wykorzystują katalogi tymczasowe i odczyt rzeczywistej pojemności wolumenu. Zachowanie systemowych okien zgód wymaga osobnej [próby na macOS](docs/plan.md#próby-ręczne-na-macos).
@@ -90,9 +99,9 @@ Drugie polecenie sprawdza niezależny [prototyp wymiany notatek](docs/agenci.md)
 
 ## Badania interfejsu
 
-Wszystkie dziesięć zakładek otworzysz z paska bocznego lub menu **Widok**. Kliknij zajętość w stopce, a następnie **Tabela pomiarów**, aby zobaczyć próbki z okresu wybranego na wykresie. W trakcie pracy kliknij **Skan w tle**, **Analiza archiwum** lub **Skan folderu**, aby wrócić do zadania. **⌘,** otwiera Ustawienia. **⌘R** w Autostarcie odświeża wpisy, w pozostałych zakładkach odświeża pomiar dysku.
+Oba układy paska zachowują bezpośrednie polecenia w menu **Widok**. Kliknij zajętość w stopce, a następnie **Tabela pomiarów**, aby zobaczyć próbki z okresu wybranego na wykresie. W trakcie pracy kliknij **Skan w tle**, **Analiza archiwum**, **Skan iCloud Drive** lub **Skan folderu**, aby wrócić do zadania. **⌘,** otwiera Ustawienia. **⌘R** w Autostarcie odświeża wpisy, w pozostałych zakładkach odświeża pomiar dysku.
 
-[Mapa nawigacji](docs/nawigacja.md) opisuje dziewięć tras przez aplikację. [Projekt okna macOS](docs/projekt-macos.md) przedstawia decyzje projektowe i scenariusze do sprawdzenia.
+[Mapa nawigacji](docs/nawigacja.md) i [porównanie sześciu zadań](docs/miejsca-przejscia.md) pokazują obie wersje paska. [Projekt okna macOS](docs/projekt-macos.md) przedstawia decyzje projektowe i scenariusze do sprawdzenia.
 
 [Mapa przejść i 27 scenariuszy](docs/przejscia.md) porównują Auto Care z poprzednimi wersjami i zaobserwowanymi ścieżkami w Smart Care. [Mapa Autostartu](docs/autostart-przejscia.md) obejmuje 19 scenariuszy, w tym rezygnację z wysyłki. [Audyt macOS](docs/audyt-macos.md) łączy zalecenia Apple z konkretnymi zmianami w kodzie. [Matryca funkcji](docs/konkurencja.md) obejmuje osiem kolejnych narzędzi. [Metoda audytu](.agents/skills/myclean-ux/SKILL.md) opisuje aktualizację po zmianie interfejsu. Testy sprawdzają spójność modelu i dokumentacji. Odnalezienie przycisku bez podpowiedzi wymaga osobnego testu z użytkownikiem.
 

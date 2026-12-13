@@ -36,7 +36,7 @@ Pytanie **„Co chcesz sprawdzić?”** jest dostępne w ustawieniach skanu. Obe
 
 ## Nawigacja
 
-Aktualny układ i [wariant z miejscami](nawigacja.md#nawigacja-według-miejsc) opisuje mapa nawigacji. Poniżej zachowujemy wcześniejszy wariant oparty na zadaniach jako materiał do porównania. Uwzględnia integrację kont i agentów.
+Wersja 0.10.0 udostępnia [układ z miejscami i klasyczny pasek](nawigacja.md). Poniżej zachowujemy wcześniejszy wariant oparty na zadaniach jako materiał do porównania. Uwzględnia integrację kont i agentów.
 
 Stały lewy pasek zawiera **Auto Care, Zmiany, Dysk, Autostart, Konta, Agentów, Plan i Historię**. U dołu są Reguły i Ustawienia. Górna belka zachowuje wolumen lub konto, zakres czasu, stan pomiaru i wyszukiwarkę. Środek służy do porównywania wyników. Po prawej otwiera się inspektor zaznaczonej pozycji. W wąskim oknie szczegół zajmuje miejsce listy, a powrót zachowuje filtr, sortowanie i zaznaczenie. Menu na pasku macOS pokazuje tylko zapas, ostatnią istotną zmianę, stan obserwacji i pauzę.
 
