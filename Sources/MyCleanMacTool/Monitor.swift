@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import os
 
-enum Job { case watch, browse, archive }
+enum Job { case watch, browse, archive, cloud }
 
 // Directory visits can arrive in bursts. Buffer only the newest name so a large flat
 // folder stays visible even when there are no subsequent directory events.
@@ -75,7 +75,8 @@ struct WatchFailures {
     guard let state = paused[path] else { return nil }
     return .unreadable(
       path, scope: scope, status: state,
-      reason: state.rawValue + " • po przywróceniu folderu wybierz „Zmierz foldery” w Zajętości dysku.",
+      reason: state.rawValue
+        + " • po przywróceniu folderu wybierz „Zmierz foldery” w Zajętości dysku.",
       observe: false)
   }
 }
@@ -96,6 +97,10 @@ final class Monitor: ObservableObject {
   @Published private(set) var recoveryError: String?
   @Published var message: String?
   @Published var explorer: Report?
+  @Published var cloudReport: Report?
+  @Published var cloudMeasuredAt: Date?
+  @Published var cloudError: String?
+  private(set) var scanVolume: String?
   @Published var archive: ArchiveSelection?
   @Published private(set) var exporting = false
   @Published var storageError: String?
@@ -240,7 +245,16 @@ final class Monitor: ObservableObject {
     if recording && !paths.isEmpty { scan(.watch, roots: paths, automatic: true) }
   }
 
+  func clearCloudIfNeeded() {
+    guard !access.scope.enabled.contains(.icloud) else { return }
+    if running == .cloud { cancel() }
+    cloudReport = nil
+    cloudMeasuredAt = nil
+    cloudError = nil
+  }
+
   func scopeChanged() {
+    clearCloudIfNeeded()
     if running == .watch { cancel() }
     recoveryError = recoveryScanning ? Self.changedScope : nil
     snapshots.removeAll()
@@ -270,15 +284,26 @@ final class Monitor: ObservableObject {
     if !recoveryScanning { recoveryError = "Anulowano skan." }
   }
 
-  func scan(_ job: Job, roots: [String], automatic: Bool = false) {
+  func scan(_ job: Job, roots: [String], automatic: Bool = false, expectedVolume: String? = nil) {
     guard running == nil, !roots.isEmpty else { return }
+    if job == .cloud {
+      guard access.scope.enabled.contains(.icloud),
+        roots == [CloudSpace.drive(in: access.scope.home)]
+      else {
+        clearCloudIfNeeded()
+        cloudError = "Sprawdź dostęp do iCloud Drive."
+        return
+      }
+      cloudError = nil
+    }
+    scanVolume = expectedVolume
     let id = UUID()
     scanID = id
     if job == .watch { due = Date().addingTimeInterval(Double(interval * 60)) }
     running = job
     progress = "Rozpoczynam odczyt…"
     if job == .browse { explorer = nil }
-    let scope = job == .watch ? access.scope : nil
+    let scope = job == .watch || job == .cloud ? access.scope : nil
     let started = Date()
     let previousFailures = failures
     let activity = job == .watch ? ScanActivity() : nil
@@ -311,11 +336,11 @@ final class Monitor: ObservableObject {
         do {
           let result = try Scanner.scan(
             path, archive: job == .archive, development: job == .watch, scope: scope,
-            folder: activity?.visit, progress: progress)
+            expectedVolume: expectedVolume, folder: activity?.visit, progress: progress)
           reports.append(result.0)
           plan = result.1
         } catch {
-          guard let scope, !Task.isCancelled else { throw error }
+          guard job == .watch, let scope, !Task.isCancelled else { throw error }
           reports.append(
             .unreadable(
               path, scope: scope, status: .unavailable,
@@ -332,6 +357,7 @@ final class Monitor: ObservableObject {
         activity?.finish()
         scanFolder = nil
         if recoveryScanning { recoveryScanning = false }
+        scanVolume = nil
         running = nil
         progress = ""
         worker = nil
@@ -346,6 +372,7 @@ final class Monitor: ObservableObject {
             return
           }
           access.applyFailures(reports, started: started)
+          if cloudReport != nil { clearCloudIfNeeded() }
           failures.update(reports, paths: paths, prefs: prefs)
           guard scope?.key == access.scope.key else {
             snapshots.removeAll()
@@ -370,6 +397,18 @@ final class Monitor: ObservableObject {
           access.updateEvidence(reports)
           snapshots.append(snap)
           snapshots = Array(snapshots.suffix(200))
+        case .cloud:
+          guard access.scope.enabled.contains(.icloud) else {
+            clearCloudIfNeeded()
+            return
+          }
+          guard let report = reports.first, report.hasMeasurement else {
+            cloudError =
+              "Nie udało się odczytać lokalnego folderu iCloud Drive. Sprawdź Dostępy i ustawienia iCloud."
+            return
+          }
+          cloudReport = report
+          cloudMeasuredAt = Date()
         case .archive: archive = plan
         case .browse: explorer = reports.first
         }
@@ -377,6 +416,8 @@ final class Monitor: ObservableObject {
         guard scanID == id else { return }
         if recoveryScanning {
           recoveryError = error.localizedDescription
+        } else if job == .cloud {
+          cloudError = error.localizedDescription
         } else {
           message = error.localizedDescription
         }
@@ -389,6 +430,7 @@ final class Monitor: ObservableObject {
     scanID = nil
     scanFolder = nil
     worker.cancel()
+    if running == .cloud { cloudError = "Anulowano odczyt iCloud Drive." }
     if recoveryScanning { recoveryError = "Anulowano skan." }
     progress = "Zatrzymywanie…"
   }

@@ -156,6 +156,7 @@ struct Trend: View {
   var selected: DiskSwing.ID?
   var select: ((DiskSwing.ID) -> Void)?
   var showTable: (() -> Void)?
+  var showDiagnostics: (() -> Void)?
   @State private var cursor: Double?
   init(points: [Sample]) {
     self.series = PlotSeries(points)
@@ -163,7 +164,8 @@ struct Trend: View {
   }
   init(
     series: PlotSeries, hours: Int, swings: [DiskSwing], selected: DiskSwing.ID?,
-    select: @escaping (DiskSwing.ID) -> Void, showTable: @escaping () -> Void
+    select: @escaping (DiskSwing.ID) -> Void, showTable: @escaping () -> Void,
+    showDiagnostics: (() -> Void)? = nil
   ) {
     self.series = series
     self.heading = "Historia · " + periodLabel(hours)
@@ -171,11 +173,12 @@ struct Trend: View {
     self.selected = selected
     self.select = select
     self.showTable = showTable
+    self.showDiagnostics = showDiagnostics
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       if let first = series.samples.first, let last = series.samples.last {
-        HStack(spacing: 24) {
+        HStack(spacing: 16) {
           stat("Średnia", decimal(series.average, 2) + "%")
           stat("Zmiana netto", series.range == nil ? "—" : delta(last.used - first.used))
           if let range = series.range {
@@ -184,11 +187,16 @@ struct Trend: View {
             stat("Rozpiętość", bytes(range.high.used - range.low.used) + " · " + pp(range.spread))
           }
           Spacer(minLength: 0)
-          if let showTable {
-            Button("Tabela pomiarów", action: showTable)
-              .buttonStyle(.plain).foregroundStyle(CarePalette.blue)
-              .help("Pokaż pomiary tego okresu w Monitoringu")
-          }
+          HStack(spacing: 14) {
+            if let showTable {
+              Button("Tabela pomiarów", action: showTable)
+                .help("Pokaż pomiary tego okresu w Monitoringu")
+            }
+            if let showDiagnostics {
+              Button("Diagnostyka", action: showDiagnostics)
+                .help("Otwórz porównania skanów i szczegóły pomiarów macOS")
+            }
+          }.buttonStyle(.plain).foregroundStyle(CarePalette.blue).font(face(13)).fixedSize()
         }
         chart(first, last).accessibilityElement(children: .combine).accessibilityLabel(
           heading + " · " + countLabel(series.samples.count))
@@ -385,12 +393,12 @@ struct Dashboard: View {
   @Binding var hours: Int
   @Binding var page: Page
   @State private var cache = OverviewCache()
-  @State private var selectedID: DiskSwing.ID?
+  @SessionWorkspace private var workspace
   @State private var showBackups = false
 
   var body: some View {
     let data = cache.read(m, hours: hours)
-    let selected = selection(in: data.swings)
+    let selected = workspace.selection(in: data.swings, hours: hours)
     DiskHeadline(
       label: "Zajęte · " + data.volumeName,
       value: m.live.map { decimal($0.percent, 2) + "%" } ?? "Brak pomiaru",
@@ -424,14 +432,17 @@ struct Dashboard: View {
       }
       Trend(
         series: data.series, hours: hours, swings: data.swings,
-        selected: selected.map { data.swings[$0].id }, select: { selectedID = $0 },
-        showTable: { page = .monitor }
+        selected: selected.map { data.swings[$0].id },
+        select: { workspace.selectSwing($0, hours: hours) },
+        showTable: { page = .monitor }, showDiagnostics: { page = .diagnostics }
       )
       if data.series.samples.isEmpty || !m.recording {
-        Button("Otwórz monitoring") {
-          page = .monitor
-        }
-        .buttonStyle(.plain).foregroundStyle(CarePalette.blue)
+        HStack(spacing: 14) {
+          Button("Otwórz monitoring") { page = .monitor }
+          if data.series.samples.isEmpty {
+            Button("Diagnostyka") { page = .diagnostics }
+          }
+        }.buttonStyle(.plain).foregroundStyle(CarePalette.blue)
       }
     }
     if let selected {
@@ -478,11 +489,6 @@ struct Dashboard: View {
         }.padding(.top, 8)
       }
     }
-  }
-
-  private func selection(in swings: [DiskSwing]) -> Int? {
-    guard let selectedID else { return swings.indices.first }
-    return swings.firstIndex { $0.id == selectedID } ?? swings.indices.first
   }
 
   @ViewBuilder private func latest(_ scans: [Snapshot]) -> some View {

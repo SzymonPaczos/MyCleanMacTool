@@ -130,7 +130,7 @@ struct RecoveryScreen: View {
   }
 
   private var cancelled: Bool { m.recoveryError == "Anulowano skan." }
-  private var busy: Bool { m.running == .archive || m.running == .browse }
+  private var busy: Bool { m.running != nil && m.running != .watch }
   private func unreadable(_ snapshot: Snapshot?) -> Bool {
     guard let reports = snapshot?.reports, !reports.isEmpty else { return false }
     return reports.allSatisfy { !$0.hasMeasurement }

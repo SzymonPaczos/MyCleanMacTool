@@ -72,7 +72,7 @@ enum Scanner {
   // Physical traversal with no change to the process working directory.
   static func scan(
     _ path: String, archive: Bool = false, development: Bool = false, scope: AccessScope? = nil,
-    folder: ((String) -> Void)? = nil,
+    expectedVolume: String? = nil, folder: ((String) -> Void)? = nil,
     progress: (Int) -> Void = { _ in }
   ) throws -> (Report, Archive?) {
     func failure(_ status: ReadStatus, _ reason: String) throws -> (Report, Archive?) {
@@ -110,6 +110,9 @@ enum Scanner {
         : [NSFileReadNoSuchFileError, NSFileNoSuchFileError].contains(code)
           ? .missing : .unavailable
       return try failure(status, error.localizedDescription)
+    }
+    if let expectedVolume, expectedVolume.caseInsensitiveCompare(uuid) != .orderedSame {
+      throw Problem("Dysk został zmieniony. Wybierz folder ponownie.")
     }
     var report = Report(path: path, volume: uuid, scopeKey: scope?.key)
     var excluded = Set<String>()
@@ -300,6 +303,10 @@ enum Scanner {
     for area in pending.values where report.accessFailures?[area.rawValue] == nil {
       report.recordFailure(.missing, area: area)
       skip("Brak folderu • " + area.title)
+    }
+    if expectedVolume != nil {
+      let current = try volume(path)
+      guard current == uuid else { throw Problem("Dysk został odłączony lub zmieniony.") }
     }
     guard archive else { return (report, nil) }
     var photos = Set<String>()

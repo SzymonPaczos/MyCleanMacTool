@@ -116,6 +116,7 @@ struct AccessScreen: View {
   @EnvironmentObject var m: Monitor
   @ObservedObject var access: AccessCenter
   @Binding var page: Page
+  var fromCloud = false
   @Environment(\.scenePhase) private var phase
   @AppStorage("accessGuideArea") private var selection = ""
   @AppStorage("accessGuidePaused") private var paused = false
@@ -143,7 +144,9 @@ struct AccessScreen: View {
     VStack(alignment: .leading, spacing: 18) {
       HStack(spacing: 16) {
         Heading("Dostępy", "Wybierz folder do sprawdzenia. Każdy krok możesz pominąć.")
-        Button("Przejdź do Auto Care") { page = .overview }.buttonStyle(.link)
+        Button(fromCloud ? "Wróć do iCloud Drive" : "Przejdź do Auto Care") {
+          page = fromCloud ? .cloud : .overview
+        }.buttonStyle(.link)
           .foregroundStyle(CarePalette.blue).fixedSize()
         Button(
           m.paths.isEmpty
@@ -151,7 +154,7 @@ struct AccessScreen: View {
         ) {
           page = m.paths.isEmpty ? .settings : .overview
           if !m.paths.isEmpty { m.scanForRecovery() }
-        }.disabled(busy || m.stoppingScan || m.running == .archive || m.running == .browse)
+        }.disabled(busy || m.stoppingScan || m.running != nil && m.running != .watch)
           .buttonStyle(Action()).fixedSize()
       }
       summary
@@ -179,6 +182,12 @@ struct AccessScreen: View {
         monitoring.padding(.top, 10)
       }.font(face(13, .medium))
     }.foregroundStyle(CarePalette.ink)
+      .onChange(of: fromCloud, initial: true) { _, active in
+        if active {
+          select(.icloud)
+          paused = false
+        }
+      }
       .onAppear {
         if selection.isEmpty {
           selection =

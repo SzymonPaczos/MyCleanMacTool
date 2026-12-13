@@ -155,21 +155,54 @@ struct TimelineViewScreen: View {
 struct Browser: View {
   private struct Location {
     let report: Report?
-    let filter: String
     let selected: String
   }
 
+  var volume: String? = nil
+  var mount: ExternalVolume? = nil
   @EnvironmentObject var m: Monitor
+  @SessionWorkspace private var workspace
   @State private var stack = [Location]()
-  @State private var query = ""
-  @State private var selected: String?
   @FocusState private var focused: String?
 
   var body: some View {
-    let report = m.explorer
-    let browsing = m.running == .browse
+    let targetVolume = volume ?? m.live?.disk
+    let browsing =
+      m.running == .browse
+      && (m.scanVolume?.uppercased() == targetVolume?.uppercased()
+        || (volume == nil && m.scanVolume == nil))
+    // A background read from another place must not replace the folder being viewed.
+    let candidate = m.explorer.flatMap {
+      workspace.visibleReport($0, external: volume, home: m.live?.disk, mount: mount)
+    }
+    let fallback = browsing ? nil : workspace.recall(volume: targetVolume)
+    let report =
+      candidate
+      ?? fallback.flatMap {
+        workspace.visibleReport($0, external: volume, home: m.live?.disk, mount: mount)
+      }
+    Group {
+      if volume != nil && report == nil && !browsing && stack.isEmpty {
+        Heading(
+          "Brak wyniku dla tego dysku",
+          "Wybierz folder na podłączonym dysku, aby sprawdzić jego zawartość.")
+      } else {
+        browser(report, browsing: browsing)
+      }
+    }
+    .onChange(of: volume) { _, _ in stack.removeAll() }
+    .onChange(of: mount?.url) { _, _ in stack.removeAll() }
+    .onChange(of: focused) { _, path in
+      guard let path else { return }
+      if let report, report.entries.contains(where: { $0.path == path }) {
+        workspace[folder: report].selected = path
+      }
+    }
+  }
+
+  @ViewBuilder private func browser(_ report: Report?, browsing: Bool) -> some View {
     let watched = m.snapshots.last.flatMap {
-      !$0.reports.isEmpty && $0.reports.map(\.path) == m.paths ? $0 : nil
+      volume == nil && !$0.reports.isEmpty && $0.reports.map(\.path) == m.paths ? $0 : nil
     }
     if report == nil && !browsing && watched == nil && stack.isEmpty {
       VStack(spacing: 0) {
@@ -201,12 +234,12 @@ struct Browser: View {
         }
         if let report {
           Button {
-            m.scan(.browse, roots: [report.path])
+            m.scan(.browse, roots: [report.path], expectedVolume: report.volume)
           } label: {
             Label("Odśwież", systemImage: "arrow.clockwise")
-          }.disabled(m.running != nil)
+          }.disabled(m.running != nil || !report.hasMeasurement)
         }
-        choose
+        if volume == nil { choose }
       }
     }
     if let report {
@@ -220,11 +253,11 @@ struct Browser: View {
               entry: Entry(path: r.path, bytes: r.bytes, files: r.files),
               warning: r.skipped > 0 || !r.hasMeasurement, status: r.rootStatus
             ) {
-              stack.append(Location(report: nil, filter: "", selected: r.path))
-              selected = nil
-              query = ""
+              stack.append(Location(report: nil, selected: r.path))
+              workspace.watchedSelection = r.path
               m.explorer = r
-            }.focused($focused, equals: r.path).background(highlight(r.path))
+            }.focused($focused, equals: r.path).background(
+              highlight(r.path, workspace.watchedSelection))
           }
         }
       }
@@ -235,8 +268,6 @@ struct Browser: View {
     Button {
       if let path = m.choose() {
         stack.removeAll()
-        query = ""
-        selected = nil
         m.scan(.browse, roots: [path])
       }
     } label: {
@@ -247,12 +278,11 @@ struct Browser: View {
   private func back() {
     guard let location = stack.popLast() else { return }
     m.explorer = location.report
-    query = location.filter
-    selected = location.selected
+    if location.report == nil { workspace.forget(volume: m.live?.disk) }
     focused = location.selected
   }
 
-  private func highlight(_ path: String) -> Color {
+  private func highlight(_ path: String, _ selected: String?) -> Color {
     selected == path ? CarePalette.tile : .clear
   }
 
@@ -263,6 +293,8 @@ struct Browser: View {
   }
 
   @ViewBuilder private func contents(_ report: Report) -> some View {
+    let state = workspace[folder: report]
+    let query = state.query
     let entries = report.entries.filter {
       query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)
     }
@@ -280,9 +312,15 @@ struct Browser: View {
           Text("Największe pozycje").font(face(16, .semibold))
           if !report.entries.isEmpty { Text("Na liście · \(report.entries.count)").small() }
           Spacer()
-          TextField("Filtruj 100 największych pozycji", text: $query)
-            .textFieldStyle(.roundedBorder).frame(width: 250)
-            .accessibilityLabel("Filtruj 100 największych pozycji")
+          TextField(
+            "Filtruj 100 największych pozycji",
+            text: Binding(
+              get: { workspace[folder: report].query },
+              set: { workspace[folder: report].query = $0 }
+            )
+          )
+          .textFieldStyle(.roundedBorder).frame(width: 250)
+          .accessibilityLabel("Filtruj 100 największych pozycji")
         }
         Text("Plików w skanie · \(report.files)").small()
       }
@@ -292,7 +330,7 @@ struct Browser: View {
           if !query.isEmpty {
             HStack {
               Text("Brak wyników na tej liście.").small()
-              Button("Wyczyść filtr") { query = "" }
+              Button("Wyczyść filtr") { workspace[folder: report].query = "" }
             }
           } else {
             Text(report.skipped > 0 ? "Brak odczytanych pozycji." : "Brak plików w tym folderze.")
@@ -304,7 +342,8 @@ struct Browser: View {
               let prior = base?.entries.first(where: { $0.path == entry.path })
               FolderLine(entry: entry, change: prior.map { entry.bytes - $0.bytes }) {
                 open(entry, in: report)
-              }.focused($focused, equals: entry.path).background(highlight(entry.path))
+              }.focused($focused, equals: entry.path).background(
+                highlight(entry.path, state.selected))
             }
           }
         }
@@ -313,16 +352,16 @@ struct Browser: View {
   }
 
   private func open(_ entry: Entry, in report: Report) {
+    guard report.hasMeasurement else { return }
+    workspace[folder: report].selected = entry.path
     var folder: ObjCBool = false
     if FileManager.default.fileExists(atPath: entry.path, isDirectory: &folder), folder.boolValue {
       guard m.running == nil else {
         m.message = "Zaczekaj na ukończenie bieżącego skanu lub go anuluj."
         return
       }
-      stack.append(Location(report: report, filter: query, selected: entry.path))
-      query = ""
-      selected = nil
-      m.scan(.browse, roots: [entry.path])
+      stack.append(Location(report: report, selected: entry.path))
+      m.scan(.browse, roots: [entry.path], expectedVolume: report.volume)
     } else {
       NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry.path)])
     }
@@ -387,7 +426,7 @@ struct Diagnostics: View {
 struct ScanHistory: View {
   @Binding var page: Page
   @EnvironmentObject var m: Monitor
-  @State private var selectedEnd: Double?
+  @SessionWorkspace private var workspace
 
   var body: some View {
     // Pair adjacent scans before applying filters so a changed scope never bridges a gap.
@@ -397,7 +436,7 @@ struct ScanHistory: View {
     let latest = m.snapshots.last.flatMap { matches($0) ? $0 : nil }
     let current = pairs.first.flatMap { $0 == m.snapshots.count - 1 ? $0 : nil }
     let index =
-      selectedEnd.flatMap { time in
+      workspace.diagnosticEnd.flatMap { time in
         pairs.first { m.snapshots[$0].sample.time == time }
       } ?? current
     let before = index.map { m.snapshots[$0 - 1] }
@@ -413,13 +452,13 @@ struct ScanHistory: View {
     ) {
       if pairs.count > 1 || (!pairs.isEmpty && current == nil) {
         Menu {
-          Button("Najnowszy skan") { selectedEnd = nil }
+          Button("Najnowszy skan") { workspace.diagnosticEnd = nil }
           Divider()
           ForEach(pairs, id: \.self) { i in
             let a = m.snapshots[i - 1].sample
             let b = m.snapshots[i].sample
             Button {
-              selectedEnd = b.time
+              workspace.diagnosticEnd = b.time
             } label: {
               let title = stamp(a) + " → " + stamp(b) + "   " + delta(b.used - a.used)
               if i == index { Label(title, systemImage: "checkmark") } else { Text(title) }
@@ -433,7 +472,7 @@ struct ScanHistory: View {
         Button("Wybierz foldery") { page = .settings }.buttonStyle(Action(prominent: true))
       } else {
         Button {
-          selectedEnd = nil
+          workspace.diagnosticEnd = nil
           m.scan(.watch, roots: m.paths)
         } label: {
           Label("Zmierz foldery", systemImage: "arrow.clockwise")

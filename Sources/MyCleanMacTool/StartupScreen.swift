@@ -3,8 +3,7 @@ import SwiftUI
 struct StartupScreen: View {
   @State private var names: StartupNames
   @State private var catalog: StartupCatalog?
-  @State private var selectedID: String?
-  @State private var query = ""
+  @SessionWorkspace private var workspace
   @State private var refresh = 0
   @FocusState private var searching: Bool
   private let fixture: StartupCatalog?
@@ -13,16 +12,18 @@ struct StartupScreen: View {
     self.fixture = fixture
     _catalog = State(initialValue: fixture)
     _names = State(initialValue: StartupNames(prefs))
-    _selectedID = State(initialValue: fixture?.items.first?.id)
   }
 
   private var matches: [StartupItem] {
     guard let items = catalog?.items else { return [] }
+    let query = workspace.startupQuery
     return query.isEmpty ? items : items.filter { names.matches($0, query: query) }
   }
 
   var body: some View {
+    @Bindable var session = workspace
     let items = matches
+    let selectedID = workspace.visibleStartupID(in: items)
     GeometryReader { geo in
       HStack(spacing: 0) {
         VStack(spacing: 0) {
@@ -39,7 +40,7 @@ struct StartupScreen: View {
                   )
               }
             }.foregroundStyle(CarePalette.secondary).padding(.horizontal, 16).padding(.vertical, 10)
-            List(items, selection: $selectedID) { item in
+            List(items, selection: $session.startupID) { item in
               StartupRow(item: item, alias: names.alias(item), selected: selectedID == item.id)
                 .tag(item.id)
             }.listStyle(.inset).scrollContentBackground(.hidden)
@@ -54,7 +55,7 @@ struct StartupScreen: View {
           ScrollView {
             StartupItemDetail(item: item, alias: names.alias(item)) { value in
               names.save(value, for: item)
-              if !names.matches(item, query: query) { query = "" }
+              if !names.matches(item, query: workspace.startupQuery) { workspace.startupQuery = "" }
             }.padding(.horizontal, geo.size.width < 860 ? 24 : 30).padding(.vertical, 24)
           }.id(item.id).frame(maxWidth: .infinity)
         } else if let catalog {
@@ -67,7 +68,7 @@ struct StartupScreen: View {
             ContentUnavailableView {
               Label("Brak pasujących wpisów", systemImage: "magnifyingglass")
             } actions: {
-              Button("Wyczyść wyszukiwanie") { query = "" }
+              Button("Wyczyść wyszukiwanie") { workspace.startupQuery = "" }
                 .buttonStyle(Action())
             }
           } else {
@@ -78,9 +79,12 @@ struct StartupScreen: View {
         }
       }
     }
-    .onChange(of: query) { _, _ in selectVisible() }
+    .onChange(of: workspace.startupQuery) { _, _ in selectVisible() }
     .task(id: refresh) {
-      guard fixture == nil else { return }
+      guard fixture == nil else {
+        selectVisible()
+        return
+      }
       let task = Task.detached(priority: .userInitiated) { StartupCatalog.read() }
       let next = await withTaskCancellationHandler {
         await task.value
@@ -94,12 +98,13 @@ struct StartupScreen: View {
   }
 
   private func selectVisible() {
-    let visible = matches
-    if !visible.contains(where: { $0.id == selectedID }) { selectedID = visible.first?.id }
+    guard catalog != nil else { return }
+    workspace.startupID = workspace.visibleStartupID(in: matches)
   }
 
   private var search: some View {
-    HStack(spacing: 10) {
+    @Bindable var session = workspace
+    return HStack(spacing: 10) {
       HStack(spacing: 7) {
         Button {
           searching = true
@@ -107,15 +112,15 @@ struct StartupScreen: View {
           Image(systemName: "magnifyingglass")
         }
         .keyboardShortcut("f").accessibilityLabel("Szukaj wpisu")
-        TextField("Szukaj wpisu lub programu", text: $query).textFieldStyle(.plain)
+        TextField("Szukaj wpisu lub programu", text: $session.startupQuery).textFieldStyle(.plain)
           .focused($searching).font(face(13))
           .onExitCommand {
-            query = ""
+            workspace.startupQuery = ""
             searching = false
           }
-        if !query.isEmpty {
+        if !workspace.startupQuery.isEmpty {
           Button {
-            query = ""
+            workspace.startupQuery = ""
           } label: {
             Image(systemName: "xmark.circle.fill")
           }

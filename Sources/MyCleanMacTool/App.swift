@@ -133,6 +133,8 @@ enum Page: String, CaseIterable {
   case usage = "Zajętość dysku"
   case development = "Projekty"
   case archive = "Archiwum"
+  case cloud = "iCloud Drive"
+  case external = "Dyski zewnętrzne"
   case folders = "Eksplorator folderów"
   case startup = "Autostart"
   case monitor = "Monitoring"
@@ -142,6 +144,7 @@ enum Page: String, CaseIterable {
   // Group destinations by task while preserving direct access to every existing view.
   static let sections: [(title: String, pages: [Page])] = [
     ("Dysk", [.overview, .usage, .folders, .development]),
+    ("Miejsca", [.cloud, .external]),
     ("Narzędzia", [.archive, .startup]),
     ("System", [.monitor, .diagnostics, .access, .settings]),
   ]
@@ -154,7 +157,9 @@ enum Page: String, CaseIterable {
     case .development: "chevron.left.forwardslash.chevron.right"
     case .folders: "folder"
     case .diagnostics: "stethoscope"
-    case .archive: "externaldrive"
+    case .cloud: "icloud"
+    case .external: "externaldrive"
+    case .archive: "archivebox"
     case .access: "hand.raised"
     case .settings: "slider.horizontal.3"
     }
@@ -174,12 +179,17 @@ extension FocusedValues {
 
 private struct NavigationCommands: Commands {
   @FocusedBinding(\.activePage) private var page
+  @AppStorage("placesSidebar") private var places = true
+  @AppStorage("pinnedProjects") private var pinned = true
   let refresh: () -> Void
   var body: some Commands {
     CommandGroup(replacing: .appSettings) {
       Button("Ustawienia…") { page = .settings }.keyboardShortcut(",").disabled(page == nil)
     }
     CommandGroup(after: .sidebar) {
+      Divider()
+      Toggle("Grupuj według miejsc", isOn: $places).disabled(page == nil)
+      Toggle("Przypnij Projekty", isOn: $pinned).disabled(!places || page == nil)
       Divider()
       ForEach(Page.sections, id: \.title) { section in
         ForEach(section.pages, id: \.self) { item in
@@ -243,6 +253,14 @@ struct Shell: View {
   @AppStorage("reviewedAccessV3") private var reviewed = false
   @State var page = UserDefaults.standard.bool(forKey: "reviewedAccessV3") ? Page.overview : .access
   @State var hours = 24
+  @State private var workspace = WorkspaceState()
+  @StateObject private var drives = ExternalVolumes()
+  @State var selectedVolume: ExternalVolume? = nil
+  var driveFixtures: [ExternalVolume]? = nil
+  @State private var cloudAccess = false
+  @State private var manualVolume: String?
+  @AppStorage("placesSidebar") private var places = true
+  @AppStorage("pinnedProjects") private var pinned = true
   @State var setup = false
   var startupFixture: StartupCatalog? = nil
   @AppStorage("sidebarHidden") private var sidebarHidden = false
@@ -264,6 +282,9 @@ struct Shell: View {
           }
           VStack(spacing: 0) {
             topBar
+            if places && Places.macSection(page) != nil && activeDisk == nil {
+              MacTabs(page: page, navigate: navigate)
+            }
             Divider()
             if page == .startup {
               StartupScreen(prefs: m.prefs, fixture: startupFixture)
@@ -277,16 +298,61 @@ struct Shell: View {
             }
           }.background(Color.canvas)
         }
-        .focusedSceneValue(\.activePage, $page)
+        .focusedSceneValue(\.activePage, Binding(get: { page }, set: navigate))
       }
     }.frame(minWidth: 1050, minHeight: 660).background(Color.canvas).ignoresSafeArea(
       .container, edges: .top
     )
     .foregroundStyle(Color.ink).font(face()).tint(.actionTint).buttonStyle(Action())
+    .environment(workspace)
+    .onAppear {
+      if !m.isPreview && driveFixtures == nil { drives.start() }
+      if let report = m.explorer { workspace.remember(report) }
+    }
+    .onReceive(m.$explorer) { report in
+      guard let report else { return }
+      workspace.remember(report)
+      guard page == .folders, selectedVolume == nil, m.scanVolume == nil, report.hasMeasurement
+      else { return }
+      if let disk = Places.matching(report.volume, among: volumes),
+        disk.matches(report.volume, path: report.path)
+      {
+        selectedVolume = disk
+      } else if report.volume.uppercased() != m.live?.disk.uppercased() {
+        // Manually selected folders on network shares and disk images have no sidebar entry.
+        manualVolume = report.volume
+      }
+    }
+    .onChange(of: drives.items) { previous, items in
+      for old in previous where !items.contains(old) {
+        if let latest = Places.matching(old.id, among: items), latest.url != old.url {
+          workspace.forget(volume: old.id)
+        }
+        if old.id == m.scanVolume
+          && !items.contains(where: { $0.id == old.id && $0.url == old.url })
+        {
+          m.cancel()
+        }
+      }
+      guard let selectedVolume else { return }
+      if let current = Places.matching(selectedVolume.id, among: items) {
+        if selectedVolume.url != current.url, page == .folders {
+          workspace.forget(volume: selectedVolume.id)
+          page = .external
+        }
+        self.selectedVolume = current
+      }
+    }
     .onChange(of: m.recoveryScanning) { _, scanning in
       if scanning { selection = nil }
     }
-    .onChange(of: page) { old, _ in
+    .onChange(of: page) { old, new in
+      if new == .access { cloudAccess = old == .cloud }
+      if ![.external, .archive, .folders].contains(new) { selectedVolume = nil }
+      if new != .folders { manualVolume = nil }
+      if new == .folders && old == .usage && m.running != .browse {
+        selectedVolume = Places.matching(m.explorer?.volume, among: volumes)
+      }
       if old == .access { reviewed = true }
       selection = nil
     }
@@ -300,6 +366,46 @@ struct Shell: View {
     }
   }
 
+  private var volumes: [ExternalVolume] { driveFixtures ?? drives.items }
+  private var activeDisk: ExternalVolume? {
+    guard page == .external || page == .archive || page == .folders else { return nil }
+    return selectedVolume
+  }
+  private var connected: Bool {
+    guard let activeDisk else { return false }
+    return volumes.contains(activeDisk)
+  }
+
+  private func openDisk(_ volume: ExternalVolume?) {
+    selectedVolume = volume
+    page = .external
+  }
+
+  private func navigate(_ target: Page) {
+    if target == .folders {
+      selectedVolume = nil
+      manualVolume = nil
+      let homeID = m.live?.disk
+      if m.explorer?.volume != homeID, m.running != .browse {
+        m.explorer = workspace.recall(volume: homeID)
+      }
+    } else if target == .external {
+      openDisk(volumes.count == 1 ? volumes.first : nil)
+      return
+    } else if target == .archive {
+      selectedVolume = nil
+    }
+    page = target
+  }
+
+  private func showJob(_ job: Job) {
+    if job == .browse || job == .archive {
+      selectedVolume = Places.matching(m.scanVolume, among: volumes)
+    }
+    page = Places.destination(for: job)
+    if job == .watch { m.scanForRecovery() }
+  }
+
   private var content: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 22) {
@@ -308,6 +414,19 @@ struct Shell: View {
             .padding(.horizontal, page == .overview ? 32 : 0)
         }
         switch page {
+        case .external:
+          if activeDisk == nil && !volumes.isEmpty {
+            Heading("Wybierz dysk", "Możesz przejrzeć foldery lub przygotować plan porządkowania.")
+            ForEach(volumes) { disk in
+              PlaceRow(title: disk.name, icon: "externaldrive", detail: disk.url.lastPathComponent)
+              {
+                openDisk(disk)
+              }
+            }
+          } else {
+            ExternalSpace(volume: activeDisk, connected: connected, page: $page)
+          }
+        case .cloud: CloudSpace(access: m.access, page: $page)
         case .overview:
           RecoveryScreen(page: $page, selection: $selection)
           AccessReminder(access: m.access, page: $page).padding(.horizontal, 32)
@@ -316,10 +435,32 @@ struct Shell: View {
         case .startup: EmptyView()  // The two panes scroll independently outside this ScrollView.
         case .monitor: TimelineViewScreen(hours: $hours)
         case .development: DevScreen(page: $page)
-        case .folders: Browser()
+        case .folders:
+          if let disk = activeDisk {
+            Button {
+              page = .external
+            } label: {
+              Label(disk.name, systemImage: "chevron.left").lineLimit(1).truncationMode(.middle)
+            }.buttonStyle(.link).foregroundStyle(CarePalette.blue)
+            if connected {
+              Browser(volume: disk.id, mount: disk)
+            } else {
+              ExternalSpace(volume: disk, connected: false, page: $page)
+            }
+          } else if let manualVolume {
+            Button {
+              navigate(.folders)
+            } label: {
+              Label("Foldery na Macu", systemImage: "chevron.left")
+            }
+            .buttonStyle(.link)
+            Browser(volume: manualVolume)
+          } else {
+            Browser()
+          }
         case .diagnostics: Diagnostics(page: $page)
-        case .archive: ArchiveScreen(page: $page)
-        case .access: AccessScreen(access: m.access, page: $page)
+        case .archive: ArchiveScreen(page: $page, volume: activeDisk, connected: connected)
+        case .access: AccessScreen(access: m.access, page: $page, fromCloud: cloudAccess)
         case .settings: Preferences(setup: $setup)
         }
 
@@ -354,7 +495,16 @@ struct Shell: View {
         .help(sidebarHidden ? "Pokaż pasek boczny" : "Ukryj pasek boczny")
         .accessibilityLabel(sidebarHidden ? "Pokaż pasek boczny" : "Ukryj pasek boczny")
         .keyboardShortcut("s", modifiers: [.control, .command])
-      Text(page.rawValue).font(face(14, .semibold)).fixedSize()
+      if places && Places.macSection(page) != nil && activeDisk == nil {
+        Text(Places.mac).font(face(15, .semibold)).fixedSize()
+        if page == .monitor || page == .diagnostics {
+          Image(systemName: "chevron.right").font(.caption).foregroundStyle(CarePalette.secondary)
+          Text(page.rawValue).font(face(14, .medium)).fixedSize()
+        }
+      } else {
+        Text(page == .external ? activeDisk?.name ?? page.rawValue : page.rawValue)
+          .font(face(14, .semibold)).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+      }
       if page == .overview, let snap = m.snapshots.last, snap.recovery != nil,
         m.running == nil && m.recoveryError == nil || m.recoveryScanning
       {
@@ -389,18 +539,19 @@ struct Shell: View {
   }
 
   @ViewBuilder private func activity(_ job: Job) -> some View {
-    let target: Page = job == .watch ? .overview : job == .archive ? .archive : .folders
-    let title = job == .watch ? "Skan w tle" : job == .archive ? "Analiza archiwum" : "Skan folderu"
+    let target = Places.destination(for: job)
+    let title = Places.label(for: job)
+    let samePlace =
+      m.scanVolume == nil || m.scanVolume == activeDisk?.id || m.scanVolume == m.live?.disk
     HStack(spacing: 8) {
       if !reduceMotion {
         ProgressView().controlSize(.small).accessibilityHidden(true)
       }
-      if target == page || m.stoppingScan {
+      if (target == page && samePlace) || m.stoppingScan {
         Text(m.stoppingScan ? "Zatrzymywanie…" : title).fixedSize()
       } else {
         Button(title) {
-          page = target
-          if job == .watch { m.scanForRecovery() }
+          showJob(job)
         }.buttonStyle(.link).foregroundStyle(CarePalette.blue).fixedSize().help(
           "Pokaż trwające zadanie")
       }
@@ -417,7 +568,7 @@ struct Shell: View {
 
   private var sidebar: some View {
     VStack(alignment: .leading, spacing: 2) {
-      HStack(spacing: 10) {
+      HStack(spacing: 6) {
         Image(systemName: "sparkle").font(.system(size: 16, weight: .medium)).foregroundStyle(
           .white
         )
@@ -425,25 +576,49 @@ struct Shell: View {
           Color(0x2563EB), in: RoundedRectangle(cornerRadius: 8)
         ).accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 1) {
-          Text("MyCleanMacTool").font(face(13, .bold)).tracking(-0.3)
+          Text("MyCleanMacTool").font(face(13, .bold)).tracking(-0.3).lineLimit(1)
+            .minimumScaleFactor(0.9)
           Text("macOS " + String(ProcessInfo.processInfo.operatingSystemVersion.majorVersion))
             .font(face(11)).foregroundStyle(CarePalette.secondary)
         }
+        Spacer(minLength: 0)
+        Menu {
+          Toggle("Grupuj według miejsc", isOn: $places)
+          Toggle("Przypnij Projekty", isOn: $pinned).disabled(!places)
+        } label: {
+          Image(systemName: "ellipsis.circle").font(.system(size: 16)).foregroundStyle(
+            CarePalette.secondary)
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+          .help("Opcje paska bocznego").accessibilityLabel("Opcje paska bocznego")
       }.padding(.horizontal, 8).padding(.bottom, 15)
       ScrollView {
         VStack(alignment: .leading, spacing: 2) {
-          ForEach(Page.sections, id: \.title) { section in
-            Text(section.title).font(face(10, .semibold)).tracking(0.6).textCase(.uppercase)
-              .foregroundStyle(CarePalette.secondary).padding(.horizontal, 10)
-              .padding(.top, section.pages.first == .overview ? 0 : 10).padding(.bottom, 2)
-              .accessibilityAddTraits(.isHeader)
-            ForEach(section.pages, id: \.self) { item in
-              NavigationItem(item: item, page: $page)
+          if places {
+            PlacesList(
+              page: page, volumes: volumes, disk: activeDisk, navigate: navigate, openDisk: openDisk
+            )
+          } else {
+            ForEach(Page.sections.filter { !$0.pages.contains(.cloud) }, id: \.title) { section in
+              Text(section.title).font(face(10, .semibold)).tracking(0.6).textCase(.uppercase)
+                .foregroundStyle(CarePalette.secondary).padding(.horizontal, 10)
+                .padding(.top, section.pages.first == .overview ? 0 : 10).padding(.bottom, 2)
+                .accessibilityAddTraits(.isHeader)
+              ForEach(section.pages, id: \.self) { item in
+                PlaceRow(title: item.rawValue, icon: item.icon, active: page == item) {
+                  navigate(item)
+                }
+              }
             }
           }
         }.padding(.horizontal, 2)
       }.scrollBounceBehavior(.basedOnSize)
       Spacer(minLength: 4)
+      if places {
+        Divider().padding(.bottom, 5)
+        ForEach([Page.access, .settings], id: \.self) { item in
+          PlaceRow(title: item.rawValue, icon: item.icon, active: page == item) { navigate(item) }
+        }.padding(.horizontal, 2)
+      }
       if let sample = m.live {
         Divider()
         Button {
@@ -476,37 +651,6 @@ struct Shell: View {
       }
     }.padding(.horizontal, 12).padding(.top, 46).padding(.bottom, 18)
       .frame(width: 224).background(CarePalette.sidebar)
-  }
-}
-
-private struct NavigationItem: View {
-  let item: Page
-  @Binding var page: Page
-  @State private var hovered = false
-
-  var body: some View {
-    let active = page == item
-    let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-    Button {
-      page = item
-    } label: {
-      HStack(spacing: 10) {
-        Image(systemName: item.icon).font(.system(size: 16)).frame(width: 16)
-        Text(item.rawValue).font(face(13, .medium))
-        Spacer()
-
-      }.foregroundStyle(
-        active ? CarePalette.blue : (hovered ? CarePalette.ink : CarePalette.secondary)
-      )
-      .padding(.horizontal, 10).frame(height: 34)
-      .background(
-        active ? Color.adaptive(0xFFFFFF, 0x292E41) : (hovered ? CarePalette.hover : .clear),
-        in: shape
-      )
-      .shadow(color: .black.opacity(active ? 0.05 : 0), radius: 1.5, y: 1)
-      .contentShape(Rectangle())
-    }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
-      .onHover { hovered = $0 }
   }
 }
 

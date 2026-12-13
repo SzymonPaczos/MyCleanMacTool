@@ -3,6 +3,8 @@ import SwiftUI
 struct ArchiveScreen: View {
   @EnvironmentObject private var m: Monitor
   @Binding var page: Page
+  var volume: ExternalVolume? = nil
+  var connected = false
   @State private var query = ""
   @State private var limit = 100
   @State private var exceptions = false
@@ -11,16 +13,34 @@ struct ArchiveScreen: View {
   @FocusState private var searching: Bool
 
   var body: some View {
+    if let volume {
+      Button {
+        page = .external
+      } label: {
+        Label(volume.name, systemImage: "chevron.left").lineLimit(1).truncationMode(.middle)
+      }.buttonStyle(.link).foregroundStyle(CarePalette.blue)
+      if !connected {
+        Label(
+          "Dysk odłączony. Podłącz go ponownie, aby przygotować nowy plan.",
+          systemImage: "externaldrive.badge.exclamationmark"
+        )
+        .font(face(13)).foregroundStyle(Color.amber)
+      }
+    }
     Group {
-      if m.running == .archive {
+      if m.running == .archive,
+        volume == nil || volume?.id.uppercased() == m.scanVolume?.uppercased()
+      {
         ProgressView("Przygotowuję plan na podstawie nazw i metadanych…")
           .frame(maxWidth: .infinity, minHeight: 340)
-      } else if let selection = m.archive {
+      } else if let selection = m.archive,
+        volume?.matches(selection.plan.volume, path: selection.plan.root) != false
+      {
         summary(selection)
         table(selection)
         Button("Wróć do Auto Care") { page = .overview }.buttonStyle(.link).foregroundStyle(
           CarePalette.blue)
-      } else {
+      } else if volume == nil || connected {
         ready
       }
     }
@@ -34,11 +54,17 @@ struct ArchiveScreen: View {
 
   private func choose(_ initial: Bool) -> some View {
     Button {
+      if let volume {
+        guard connected else { return }
+        volume.start(.archive, monitor: m)
+        return
+      }
       guard let path = m.choose() else { return }
       m.scan(.archive, roots: [path])
     } label: {
       Label(initial ? "Zaproponuj porządek…" : "Nowy plan…", systemImage: "folder")
-    }.buttonStyle(Action(prominent: initial)).disabled(m.running != nil || m.exporting)
+    }.buttonStyle(Action(prominent: initial))
+      .disabled(m.running != nil || m.exporting || (volume != nil && !connected))
       .fixedSize()
   }
 
@@ -51,7 +77,7 @@ struct ArchiveScreen: View {
       Text("Zaplanuj porządek w archiwum").font(face(24, .bold)).tracking(-0.6)
         .padding(.top, 20).accessibilityAddTraits(.isHeader)
       Text(
-        "Wybierz folder na podłączonym dysku. Zobacz, jak pogrupować pliki według typu i zachować układ podfolderów."
+        "Wybierz folder. Zobacz, jak pogrupować pliki według typu i zachować układ podfolderów."
       )
       .font(face(14)).foregroundStyle(CarePalette.secondary).lineSpacing(3)
       .frame(maxWidth: 430).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
