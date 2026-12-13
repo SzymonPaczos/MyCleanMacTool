@@ -2,15 +2,19 @@
 
 [Uruchomienie](../README.md) · [Plan funkcji i prac](droga-do-1.0.md) · [Plan weryfikacji](plan.md) · [GitHub Issues](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
-**[0.11.0 · Build 14](https://github.com/SzymonPaczos/MyCleanMacTool/commit/20c1dd5) · macOS 14+ · wersja testowa**
+**[0.12.0 · Build 15](https://github.com/SzymonPaczos/MyCleanMacTool/commit/2d853c0) · macOS 14+ · wersja testowa**
 
-Weryfikacja lokalna obejmuje 140 testów Swift, 11 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
+Weryfikacja lokalna obejmuje 150 testów Swift, 12 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
 
 **Ile miejsca można odzyskać i na czym?** W Auto Care użytkownik uruchamia skan, odczytuje szacunek i otwiera największą kategorię lub ranking folderów. Widok **Zajętość dysku** odpowiada na drugie pytanie o to, co zmieniło się między pomiarami, np. po instalacji zależności i kompilacji projektu.
 
 ## Analiza i pierwsze porządki
 
-[Asystent skanu #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) otwiera się w górnym pasku. [Zakres danych i ograniczenia](agenci.md#asystent-skanu) opisują pytanie przez Codex, obserwację do trzech skanów przez 30 minut oraz kopiowanie raportu dla innego agenta. W zainstalowanej aplikacji sprawdzono przycisk i otwarcie panelu w tle. Klienta sprawdzono na koncie z fikcyjnym pomiarem. Ograniczenia sesji, zmianę zakresu i anulowanie przetestowano z klientem zastępczym.
+[Asystent skanu #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) otwiera zakładkę **Analizy**. Po włączeniu Codex ocenia ostatni nieoceniony wynik i kolejne udane skany folderów. [Historia](agenci.md#asystent-skanu) pozostaje na Macu do ręcznego wyczyszczenia. Zmiana zakresu zatrzymuje automat. Ręczna rozmowa ma osobny kontekst i nie trafia do historii analiz.
+
+Sprawdzono w działającej aplikacji włączenie skrótem i potwierdzenie, zapis odpowiedzi, a następnie zapis oceny kolejnego skanu przy zamkniętym panelu. [Testy sesji](../tests/MyCleanMacToolTests/AdvisorSessionTests.swift) obejmują m.in. skan bez okna, równoczesne wyniki, odtworzenie kolejki, przerwanie oraz cofnięcie zgody. [Mapa przejść](analizy-przejscia.md) porównuje dostęp do ocen w 0.11.0 i 0.12.0. [Zestaw siedmiu scenariuszy](ocena-modeli.md) jest gotowy do późniejszych prób z małymi modelami lokalnymi. Nie ma jeszcze wyników porównania.
+
+Po wdrożeniu stałych analiz wracamy do weryfikacji pochodzenia produktów SwiftPM i pomiaru Kosza (3A i 0A). Pilotaż miejsc pozostaje otwarty.
 
 **3A.** W Auto Care przy wybranym lokalnym folderze `.build` można sprawdzić zawartość przed porządkami. [Próba 75 projektów](../tests/MyCleanMacToolTests/SwiftProductReviewTests.swift) potwierdziła ograniczenie rankingu do 30 pozycji. W 15 projektach ręcznie dodany plik `.o` spełniał regułę tak samo jak produkt kompilacji. Nazwa i położenie nie potwierdzają pochodzenia. Żaden katalog nie uzyskał zgody na przeniesienie.
 
@@ -68,6 +72,6 @@ Po wdrożeniu trzech widoków z prototypu Claude Design rozdzielono skan i histo
 | Time Machine | Dziś widoczne są daty migawek. Na testowych kopiach porównać ten sam folder i oznaczyć źródło, wykluczenia oraz braki. Sama data nie odtwarza dawnej zajętości wolumenu. |
 | [Kopia według planu #2](https://github.com/SzymonPaczos/MyCleanMacTool/issues/2) | Na danych jednorazowych sprawdzić integralność kopii, kolizję nazw i wznowienie po przerwaniu. Zachować źródło. |
 | [Lokalna analiza treści #6](https://github.com/SzymonPaczos/MyCleanMacTool/issues/6) | Porównać trafność klasyfikacji z regułami według rozszerzeń na przykładowym zbiorze. Analiza treści wymaga osobnego wyboru. |
-| [Opcjonalny asystent #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) | Rozszerzyć integrację o innych dostawców i agenta lokalnego. Sprawdzić cofnięcie zgody przy zmianie klienta, widoczną historię działań i przerwanie w trakcie nawigacji. [Prototyp wymiany notatek](agenci.md) działa osobno i nie wymaga zmiany układu projektów. |
+| [Opcjonalny asystent #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) | Ocenić małe modele lokalne na tym samym zestawie raportów. Rozszerzyć integrację o innych dostawców i agenta lokalnego. Sprawdzić cofnięcie zgody przy zmianie klienta, widoczną historię działań i przerwanie w trakcie nawigacji. [Prototyp wymiany notatek](agenci.md) działa osobno i nie wymaga zmiany układu projektów. |
 | Poczta i chmury | Oddzielić lokalną kopię od stanu konta. Sprawdzić zachowanie przy braku sieci i cofnięciu zgody. |
 | [Inne platformy](platformy.md) | Po sprawdzeniu scenariusza na Macu ocenić osobno możliwości Windows, iOS, iPadOS i Androida. |
