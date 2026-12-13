@@ -2,9 +2,9 @@
 
 [Uruchomienie](../README.md) · [Plan weryfikacji](plan.md) · [GitHub Issues](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
-**[0.8.0](https://github.com/SzymonPaczos/MyCleanMacTool/commit/326d951) · macOS 14+ · wersja testowa**
+**[0.9.0](https://github.com/SzymonPaczos/MyCleanMacTool/commit/3aef4fb) · macOS 14+ · wersja testowa**
 
-Weryfikacja lokalna obejmuje 90 testów Swift, 10 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
+Weryfikacja lokalna obejmuje 91 testów Swift, 10 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
 
 **Ile miejsca można odzyskać i na czym?** W Auto Care użytkownik uruchamia skan, odczytuje szacunek i otwiera największą kategorię lub ranking folderów. Widok **Zajętość dysku** odpowiada na drugie pytanie o to, co zmieniło się między pomiarami, np. po instalacji zależności i kompilacji projektu.
 
@@ -15,7 +15,7 @@ Weryfikacja lokalna obejmuje 90 testów Swift, 10 testów ścieżek UX, 5 testó
 | [Skan miejsca do odzyskania](../Sources/MyCleanMacTool/Recovery.swift) | Przycisk „Skanuj Maca” w Auto Care i przewodniku dostępów. Wynik pokazuje rozpoznane pamięci podręczne i pliki kompilacji od największej kategorii. Panel boczny pokazuje ścieżki i skutki usunięcia. „Największe foldery” łączy największe foldery z każdej kategorii. [Testy](../tests/MyCleanMacToolTests/RecoveryTests.swift) obejmują nakładające się katalogi i wykluczenia. | Przy minimalnym rozmiarze okna sprawdzić, czy nowy użytkownik bez wskazówek znajduje skan i potrafi wskazać największe źródło. Na danych testowych porównać szacunek z faktyczną zmianą wolnego miejsca w APFS. |
 | [Autostart i wyjaśnianie wpisu](autostart.md) | Wyszukiwanie definicji launchd, harmonogram, lokalna nazwa i opcjonalne pytanie o jeden wpis. W działającej aplikacji sprawdzono ⌘F, wybór wyniku, podgląd trzech pól, blokadę wysyłki bez klucza i powrót przez Esc z zachowaniem filtra. | Ocenić trafność nazw na fikcyjnych danych i modelu dostępnym na Macu. Odpowiedzi API testowano z zastępczym serwerem, bez płatnych zapytań. |
 | [Dostępy #3](https://github.com/SzymonPaczos/MyCleanMacTool/issues/3) | Monitoring dostępnej części katalogu domowego rusza przy pierwszym uruchomieniu. Przewodnik pokazuje 14 zakresów i osobne opcje dla PhotoKit, pełnego dostępu oraz testu wolumenu. Utrata dostępu wstrzymuje automatyczne próby. | Na koncie testowym sprawdzić odmowę w oknie macOS, powrót z ustawień i cofnięcie zgody po aktualizacji. Testy automatyczne symulują te zdarzenia. |
-| [Historia dysku #4](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) | Widok Zajętość dysku pokazuje wolne miejsce, szacunek macOS dla ważnych zapisów i do trzech wahań do zbadania. Wykres zachowuje przerwy w pomiarach. Dostępna jest tabela próbek. | Zmierzyć obciążenie i przyrost bazy w spoczynku oraz podczas kompilacji. Sprawdzić ciągłość historii po uśpieniu. |
+| [Historia dysku #4](https://github.com/SzymonPaczos/MyCleanMacTool/issues/4) | Widok Zajętość dysku pokazuje wolne miejsce i do trzech wahań do zbadania. Szacunek macOS dla ważnych zapisów jest w Diagnostyce. Wykres zachowuje przerwy w pomiarach. Dostępna jest tabela próbek. | Zmierzyć obciążenie i przyrost bazy w spoczynku oraz podczas kompilacji. Sprawdzić ciągłość historii po uśpieniu. |
 | [Diagnostyka projektów #5](https://github.com/SzymonPaczos/MyCleanMacTool/issues/5) | Skaner rozpoznaje m.in. obraz Docker Desktop, pamięć npm, zależności i katalogi robocze Git. [Bilans](pomiary.md) wymaga porównywalnych skanów. Statystyki silnika Docker są pokazywane oddzielnie. | Odtworzyć dwa przeciwstawne zdarzenia o niewielkim saldzie. Sprawdzić, czy brak próbki i odmowa dostępu pozostają widoczne w analizie. |
 | [Archiwum zewnętrzne #1](https://github.com/SzymonPaczos/MyCleanMacTool/issues/1) | Wybór plików, proponowane ścieżki według rozszerzeń, alokacja i eksport JSON. Zdjęcia oraz powiązane XMP i AAE są wybierane razem. | Na nośniku testowym sprawdzić konflikty nazw, pary Live Photos i odłączenie podczas odczytu. [Kryteria bezpieczeństwa](archiwum.md) obejmują zachowanie oryginałów. |
 
@@ -27,13 +27,13 @@ Weryfikacja lokalna obejmuje 90 testów Swift, 10 testów ścieżek UX, 5 testó
 
 ## Sprawdzenie interfejsu
 
-**[Przeprojektowanie aplikacji na Macu](projekt-macos.md)** rozpoczęło się od Auto Care i pogrupowania nawigacji. [Testy skanera](../tests/MyCleanMacToolTests/ScanActivityTests.swift) obejmują zmianę nazwy, pominięcia, przerwanie i zakończenie pracy. [Testy widoków](../tests/MyCleanMacToolTests/CareStageTests.swift) sprawdzają wybór ekranu i wymiary przy ograniczeniu ruchu. Kolejny etap obejmuje przewodnik dostępów i ustawienia zakresu. Wcześniej trzeba przejść próbę z klawiaturą i VoiceOver z [planu weryfikacji](plan.md).
+**[Przeprojektowanie aplikacji na Macu](projekt-macos.md)** objęło pozostałe dziewięć zakładek i wybór źródeł. W każdej zakładce można teraz śledzić skan i go anulować. Dostępy odróżniają udany test od objęcia folderu skanem. [Dwie mapy i macierz dziewięciu tras](nawigacja.md) pokazują m.in. drogę od wykresu do pomiarów i folderów. Następna próba obejmuje zmianę zakładki w trakcie skanu, obsługę klawiaturą, powrót fokusu i VoiceOver według [planu weryfikacji](plan.md).
 
 [Porównanie ścieżek](przejscia.md) obejmuje 27 scenariuszy. W każdej badanej wersji własnej aplikacji wystarcza jedno polecenie skanu. Od 0.6.0 jedno kliknięcie prowadzi też do rankingu folderów ze wszystkich kategorii. [Matryca funkcji konkurencji](konkurencja.md) i [narzędzia do audytu](narzedzia-ux.md) pomagają zaplanować dalsze testy. Następna próba ma sprawdzić, czy użytkownik bez podpowiedzi znajduje największy folder i wyjaśnia konsekwencje jego usunięcia.
 
 [Audyt macOS](audyt-macos.md) obejmuje obsługę niepełnego skanu, koszt odtworzenia danych i powrót klawiaturą. [Mapa Autostartu](autostart-przejscia.md) opisuje 19 scenariuszy. W teście z użytkownikiem warto sprawdzić, czy odróżnia on zadeklarowaną godzinę startu od faktycznego wykonania zadania.
 
-Po wdrożeniu trzech widoków z prototypu Claude Design rozdzielono skan i historię dysku. [Test układu](../tests/MyCleanMacToolTests/LayoutTests.swift) sprawdza wymiary czterech ekranów w jasnym i ciemnym motywie przy dwóch szerokościach okna. Pozostaje przejść całą ścieżkę klawiaturą i z VoiceOver w działającej aplikacji.
+Po wdrożeniu trzech widoków z prototypu Claude Design rozdzielono skan i historię dysku. [Test układu](../tests/MyCleanMacToolTests/LayoutTests.swift) mierzy cztery ekrany przy dwóch szerokościach. [Test całego okna](../tests/MyCleanMacToolTests/WorkspaceLayoutTests.swift) sprawdza 40 wariantów przy minimalnym rozmiarze. Obejmuje dziesięć zakładek z danymi i bez danych w obu motywach. [Testy skanera](../tests/MyCleanMacToolTests/ScanActivityTests.swift) sprawdzają zmianę nazwy, pominięcia i przerwanie pracy, a [testy Auto Care](../tests/MyCleanMacToolTests/CareStageTests.swift) obejmują ograniczenie ruchu.
 
 ## Dalsze kierunki
 

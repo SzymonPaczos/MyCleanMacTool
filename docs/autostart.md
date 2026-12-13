@@ -1,11 +1,11 @@
-# Autostart w MyCleanMacTool 0.7.0
+# Autostart w MyCleanMacTool 0.9.0
 
 **Chcesz ustalić, do czego służy wpis w tle?** Wybierz **Autostart** na pasku bocznym. Jeśli uda się odczytać wpisy, po lewej zobaczysz listę, a po prawej szczegóły pierwszej pozycji. Do wyszukiwania i zmiany wyświetlanej nazwy wystarczy sam Mac. Wyjaśnienie AI jest opcjonalne.
 
 ## Znajdź i nazwij wpis
 
 1. Naciśnij **⌘F** i wpisz fragment nazwy, identyfikatora, programu lub harmonogramu. Kliknij wynik albo użyj strzałek, gdy lista ma fokus. Jeśli nic nie pasuje, wyczyść wyszukiwanie. **⌘R** odświeża listę.
-2. W **Szczegółach wpisu** sprawdź źródło, program i harmonogram. „Po załadowaniu” oznacza załadowanie definicji przez `launchd`. Może to nastąpić również poza logowaniem. „Wtorek 06:04” oznacza zadeklarowaną porę. Obecność pliku nie potwierdza, że zadanie jest aktywne lub wykonało się o tej godzinie. [Opis warunków uruchomienia w dokumentacji Apple](https://github.com/apple-oss-distributions/launchd/blob/main/man/launchd.plist.5)
+2. Po prawej stronie pod identyfikatorem sprawdź źródło, program i harmonogram. „Po załadowaniu” oznacza załadowanie definicji przez `launchd`. Może to nastąpić również poza logowaniem. „Wtorek 06:04” oznacza zadeklarowaną porę. Obecność pliku nie potwierdza, że zadanie jest aktywne lub wykonało się o tej godzinie. [Opis warunków uruchomienia w dokumentacji Apple](https://github.com/apple-oss-distributions/launchd/blob/main/man/launchd.plist.5)
 3. W części **Nazwa w aplikacji** wpisz własną nazwę w jednym wierszu, do 80 znaków, lub wybierz **Użyj propozycji**. Zatwierdź przez **Zapisz** albo Return. Esc w polu odrzuca niezapisany tekst. **Przywróć** usuwa zapisaną nazwę i pokazuje lokalną propozycję.
 
 Aplikacja wykorzystuje słowa z identyfikatora i nazwy programu. Na przykład `org.example.ocr` może otrzymać nazwę „Rozpoznawanie tekstu (OCR)”. To przypuszczenie. Oryginalny identyfikator nadal jest widoczny i można go wyszukać. [Własna nazwa](../Sources/MyCleanMacTool/StartupNames.swift) trafia do lokalnych preferencji pod skrótem SHA-256 ścieżki, identyfikatora i nazwy programu. Sama nazwa jest zapisana jawnie. Zmiana tych danych może przerwać powiązanie z wpisem.

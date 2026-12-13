@@ -4,9 +4,13 @@
 
 Punktem odniesienia jest kod 0.7.0 z rewizji `bae4a0b`, [porównanie ścieżek skanu](przejscia.md), [mapa Autostartu](autostart-przejscia.md) i [porównanie narzędzi](konkurencja.md). W [wersji 0.8.0](https://github.com/SzymonPaczos/MyCleanMacTool/commit/326d951) wdrożono pierwszą część projektu. Wnioski opierają się na przeglądzie kodu, testach i widokach SwiftUI z fikcyjnymi danymi. Pozostaje sprawdzić je z użytkownikami.
 
-## Co zmienić w nawigacji
+## Wdrożenie 0.9.0
 
-[Pasek boczny](../Sources/MyCleanMacTool/App.swift) pokazuje dziś dziesięć pozycji. Pytanie „Dlaczego dysk znowu jest zajęty niemal w całości?” prowadzi do trzech miejsc z pokrewnymi danymi. Z kolei przycisk „Skanuj Maca” w Archiwum opuszcza bieżące zadanie. W 0.8.0 pozycje są pogrupowane w sekcje Dysk, Narzędzia i System. Zajętość w stopce prowadzi do historii. Docelowo proponujemy siedem miejsc w pasku i osobne okno ustawień.
+Dziewięć pozostałych zakładek i wybór źródeł korzystają z układu i stylu Auto Care. Zachowaliśmy dziesięć miejsc w pasku bocznym. Każde ma też polecenie w menu Widok. Zadania mają własne przyciski, a pasek u góry pozwala przejść do trwającej pracy lub ją anulować. Ustawienia są dostępne przez ⌘, w głównym oknie. [Mapa nawigacji](nawigacja.md) pokazuje dostępne dziś przejścia.
+
+## Wariant do porównania z obecną nawigacją
+
+[Pasek boczny](../Sources/MyCleanMacTool/App.swift) grupuje zakładki w sekcje Dysk, Narzędzia i System. Zajętość w stopce prowadzi do historii. Pytanie „Dlaczego dysk znowu jest zajęty niemal w całości?” prowadzi do trzech miejsc z pokrewnymi danymi. Przed ich połączeniem warto przetestować wariant z siedmioma miejscami w pasku i osobnym oknem ustawień.
 
 | Stała sekcja | Kolejność i przeznaczenie |
 |---|---|
@@ -16,7 +20,7 @@ Punktem odniesienia jest kod 0.7.0 z rewizji `bae4a0b`, [porównanie ścieżek s
 
 W **Zajętości dysku** przełączaj **Zmiany**, **Historię** i **Diagnostykę** przy wspólnym wyborze okresu. Powrót zachowuje zakres i wybrane wahanie. **Ustawienia** otwieraj z menu aplikacji przez **⌘,** i bezpośrednio z komunikatu o źródłach. Zachowaj **⌃⌘S** do zwijania paska. W menu Widok udostępnij te same miejsca, również przy zwiniętym pasku.
 
-Pasek narzędzi ma nazywać aktywne zadanie. Przykładowo w Folderach będzie to „Wybierz folder…”, a w Archiwum „Zaproponuj porządek…”. Usuń z tych miejsc globalne „Skanuj Maca”. Przy trwającym zadaniu pokaż jego nazwę i jedno „Anuluj”, także po zmianie widoku. Praca w tle nie przywraca okna.
+W obu wariantach nazwa działania powinna dotyczyć bieżącego zadania. Sprawdź, czy przy trwającym skanie widać jego nazwę i jedno „Anuluj”, także po zmianie widoku.
 
 ## Etap 1 · Auto Care
 
@@ -35,9 +39,9 @@ Pasek narzędzi ma nazywać aktywne zadanie. Przykładowo w Folderach będzie to
 
 **Próba odbiorowa.** W oknie 1050 × 660 pkt przed przewinięciem powinny być dostępne wynik lub status, właściwa akcja i przy gotowym wyniku wejście do rankingu. Zachowaj koszt z mapy odniesienia. Od ręcznego skanu do szczegółów wystarczą dwa polecenia, do Findera trzy. Od gotowego wyniku do rankingu jedno. Przy skanie w tle widocznym w Auto Care wynik pojawia się bez dodatkowej akcji. Sprawdź również 31 folderów w jednej kategorii, Esc i powrót fokusu do wybranego wiersza. Jeśli po odświeżeniu wiersz zniknął, przenieś fokus na nagłówek wyniku.
 
-## Następne etapy
+## Scenariusze do weryfikacji
 
-W etapie 2 przenieś ustawienia do menu aplikacji. W etapie 3 wprowadź nowy podział paska bocznego i zastąp globalne polecenie skanowania akcją właściwą dla widoku.
+Numery etapów i proponowane nazwy pochodzą z pierwotnego projektu. Tabela zawiera również pomysły do sprawdzenia po wersji 0.9.0.
 
 | Etap i obecny widok | Hierarchia i działania | Próba na danych testowych |
 |---|---|---|
@@ -54,6 +58,6 @@ W etapie 2 przenieś ustawienia do menu aplikacji. W etapie 3 wprowadź nowy pod
 
 ## Jak ocenić nawigację
 
-Przed etapem 3 porównaj obecną i proponowaną listę nazw bez widoku zawartości. Poproś o znalezienie przyczyny wczorajszego skoku, ustawienie częstotliwości skanów oraz sprawdzenie rozmiaru zależności projektu. Zapisz pierwszy wybór, cofnięcia i poprawność odpowiedzi. Jeśli badani nie znajdują Historii, sprawdź wariant z bezpośrednim odnośnikiem z paska.
+Przed zmianą nazw porównaj obecną i proponowaną listę nazw bez widoku zawartości. Poproś o znalezienie przyczyny wczorajszego skoku, ustawienie częstotliwości skanów oraz sprawdzenie rozmiaru zależności projektu. Zapisz pierwszy wybór, cofnięcia i poprawność odpowiedzi. Jeśli badani nie znajdują Historii, sprawdź wariant z bezpośrednim odnośnikiem z paska.
 
 Po każdym etapie powtórz zadanie z początku dokumentu myszą, samą klawiaturą i z VoiceOver. Sprawdź Tab, strzałki, Return, Esc i przywrócenie fokusu. Zachowaj historyczne mapy jako punkt odniesienia, dopisz nowe ścieżki po wdrożeniu. [Testy układu](../tests/MyCleanMacToolTests/LayoutTests.swift) oraz [testy generatora](../tests/test_ux_flows.py) uzupełniają próby z ludźmi.
