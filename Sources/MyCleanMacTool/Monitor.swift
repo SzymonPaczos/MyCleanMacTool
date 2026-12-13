@@ -75,7 +75,7 @@ struct WatchFailures {
     guard let state = paused[path] else { return nil }
     return .unreadable(
       path, scope: scope, status: state,
-      reason: state.rawValue + " • po przywróceniu folderu wybierz „Zmierz ponownie”.",
+      reason: state.rawValue + " • po przywróceniu folderu wybierz „Zmierz foldery” w Zajętości dysku.",
       observe: false)
   }
 }
@@ -107,6 +107,7 @@ final class Monitor: ObservableObject {
   private var timer: Timer?
   private var due = Date.distantPast
   private var nextPrune = Date().addingTimeInterval(86400)
+  let isPreview: Bool
   let prefs: UserDefaults
   let access: AccessCenter
   private var failures: WatchFailures
@@ -115,6 +116,7 @@ final class Monitor: ObservableObject {
 
   // Isolated state for tests. No timer, automatic startup scan or user database.
   init(previewPreferences: UserDefaults, home: String) {
+    isPreview = true
     prefs = previewPreferences
     failures = WatchFailures(prefs: prefs)
     access = AccessCenter(prefs: prefs, home: home)
@@ -122,6 +124,7 @@ final class Monitor: ObservableObject {
   }
 
   init() {
+    isPreview = false
     prefs = Self.isQA ? UserDefaults(suiteName: "local.myclean.preview")! : .standard
     failures = WatchFailures(prefs: prefs)
     access = AccessCenter(prefs: prefs, home: Self.home)
@@ -355,7 +358,7 @@ final class Monitor: ObservableObject {
           let measured = snap.recovery != nil
           if !measured {
             recoveryError =
-              "Brak odczytu folderów. Sprawdź Dostępy i wybierz „Zmierz ponownie” na ekranie „Zajętość dysku”."
+              "Brak odczytu folderów. Sprawdź Dostępy i wybierz „Zmierz foldery” na ekranie „Zajętość dysku”."
             // A failed read is not a zero-byte estimate. Keep the last valid measurement.
             if recoveryScanning || snapshots.last?.recovery != nil { return }
           }

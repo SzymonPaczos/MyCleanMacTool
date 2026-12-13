@@ -3,22 +3,39 @@ import SwiftUI
 struct Period: View {
   @Binding var hours: Int
   var body: some View {
-    HStack(spacing: 0) {
+    Picker("Okres", selection: $hours) {
       ForEach([1, 24, 72, 168, 336, 720], id: \.self) { h in
-        Button {
-          hours = h
-        } label: {
-          Text(h <= 24 ? "\(h) h" : "\(h / 24) dni")
-            .font(face(11, hours == h ? .semibold : .medium))
-            .padding(.horizontal, 9).padding(.vertical, 5)
-            .foregroundStyle(hours == h ? Color.ink : Color.sub)
-            .background(
-              hours == h ? Color.elevated : Color.clear, in: RoundedRectangle(cornerRadius: 4)
-            )
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain)
+        Text(periodLabel(h)).tag(h)
       }
-    }.padding(3).box(.panel, radius: 6).fixedSize()
+    }
+    .pickerStyle(.segmented).labelsHidden().fixedSize()
+  }
+}
+
+struct DiskHeadline<Actions: View>: View {
+  let label: String
+  let value: String
+  let detail: String
+  @ViewBuilder let actions: () -> Actions
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(label).font(face(12, .semibold)).tracking(0.5).textCase(.uppercase)
+            .foregroundStyle(CarePalette.blue).lineLimit(1).truncationMode(.middle)
+          Text(value).font(face(40, .bold)).tracking(-1.4).monospacedDigit()
+            .foregroundStyle(CarePalette.figure).lineLimit(1).minimumScaleFactor(0.6)
+            .truncationMode(.middle)
+        }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+        Spacer(minLength: 0)
+        HStack(spacing: 10) { actions() }.fixedSize()
+      }
+      if !detail.isEmpty {
+        Text(detail).font(face(13)).foregroundStyle(CarePalette.secondary)
+          .lineLimit(2).truncationMode(.middle).help(detail)
+      }
+    }
   }
 }
 
@@ -52,7 +69,7 @@ private func pp(_ points: Double, signed: Bool = false) -> String {
       first: m.history.first?.time, last: m.history.last?.time,
       firstScan: m.snapshots.first?.sample.time, lastScan: m.snapshots.last?.sample.time)
     guard key != next else { return self }
-    if key == nil || key?.disk != next.disk {
+    if !m.isPreview && (key == nil || key?.disk != next.disk) {
       let home = FileManager.default.homeDirectoryForCurrentUser
       volumeName =
         (try? home.resourceValues(forKeys: [.volumeLocalizedNameKey]).volumeLocalizedName)
@@ -140,7 +157,6 @@ struct Trend: View {
   var select: ((DiskSwing.ID) -> Void)?
   var showTable: (() -> Void)?
   @State private var cursor: Double?
-  @State private var tableOpen = false
   init(points: [Sample]) {
     self.series = PlotSeries(points)
     self.heading = "Wahania zajętości w czasie"
@@ -157,20 +173,25 @@ struct Trend: View {
     self.showTable = showTable
   }
   var body: some View {
-    Panel(heading, "chart.xyaxis.line") {
+    VStack(alignment: .leading, spacing: 16) {
       if let first = series.samples.first, let last = series.samples.last {
-        HStack(spacing: 14) {
+        HStack(spacing: 24) {
           stat("Średnia", decimal(series.average, 2) + "%")
           stat("Zmiana netto", series.range == nil ? "—" : delta(last.used - first.used))
-          if showTable == nil {
-            stat("Maks. − min.", series.range.map { bytes($0.high.used - $0.low.used) } ?? "—")
+          if let range = series.range {
+            stat(
+              "Zakres", decimal(range.low.percent, 2) + "–" + decimal(range.high.percent, 2) + "%")
+            stat("Rozpiętość", bytes(range.high.used - range.low.used) + " · " + pp(range.spread))
           }
           Spacer(minLength: 0)
-          if showTable != nil {
-            Button(tableOpen ? "Ukryj tabelę" : "Tabela pomiarów") { tableOpen.toggle() }
+          if let showTable {
+            Button("Tabela pomiarów", action: showTable)
+              .buttonStyle(.plain).foregroundStyle(CarePalette.blue)
+              .help("Pokaż pomiary tego okresu w Monitoringu")
           }
         }
-        chart(first, last)
+        chart(first, last).accessibilityElement(children: .combine).accessibilityLabel(
+          heading + " · " + countLabel(series.samples.count))
         if !swings.isEmpty {
           HStack(spacing: 10) {
             ForEach(swings.indices, id: \.self) { i in
@@ -183,10 +204,6 @@ struct Trend: View {
               ? "Do porównania potrzeba dwóch pomiarów."
               : "Brak zmian w ciągłych odcinkach wykresu."
           ).small()
-        }
-        if tableOpen, let showTable {
-          rawTable
-          Button("Monitoring ciągły", action: showTable)
         }
       } else {
         Text("Brak pomiarów w tym okresie.")
@@ -216,32 +233,6 @@ struct Trend: View {
       .help(swing.before == nil ? "Tylko pomiary dysku" : "Między skanami katalogów")
   }
 
-  private var rawTable: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      row("Czas", "Zajętość", "Zajęte", "Od poprzedniego pomiaru").fontWeight(.semibold)
-      Divider()
-      ScrollView {
-        LazyVStack(spacing: 9) {
-          ForEach(series.samples.indices.reversed(), id: \.self) { i in
-            let sample = series.samples[i]
-            let previous = i > 0 && !series.breaks.contains(i) ? series.samples[i - 1] : nil
-            row(
-              stamp(sample), decimal(sample.percent, 3) + "%", bytes(sample.used),
-              delta(previous.map { sample.used - $0.used }))
-          }
-        }
-      }.frame(height: min(250, CGFloat(series.samples.count) * 28))
-    }.font(face(12)).monospacedDigit().padding(12).box(.elevated, radius: 10)
-  }
-  private func row(_ time: String, _ used: String, _ size: String, _ change: String) -> some View {
-    HStack {
-      Text(time).frame(maxWidth: .infinity, alignment: .leading)
-      Text(used).frame(width: 80, alignment: .trailing)
-      Text(size).frame(width: 92, alignment: .trailing)
-      Text(change).frame(width: 170, alignment: .trailing)
-    }
-  }
-
   private func stat(_ label: String, _ value: String) -> some View {
     VStack(alignment: .leading, spacing: 3) {
       Text(label).small()
@@ -258,7 +249,8 @@ struct Trend: View {
     let focus = cursor.flatMap(series.nearest) ?? last
     return GeometryReader { geo in
       let width = max(1, geo.size.width - 85)
-      let height = max(1, geo.size.height - 28)
+      let labelInset: CGFloat = 8
+      let height = max(1, geo.size.height - 28 - labelInset)
       let xy: (Sample) -> CGPoint = { p in
         CGPoint(
           x: first.time == last.time
@@ -267,6 +259,7 @@ struct Trend: View {
       }
       let time: (CGFloat) -> Double = { x in first.time + span * (x - 78) / width }
       Canvas { ctx, _ in
+        ctx.translateBy(x: 0, y: labelInset)
         for i in 0...3 {
           var h = Path()
           let y = height * Double(i) / 3
@@ -374,7 +367,7 @@ struct Trend: View {
           }
         }
       }.frame(maxWidth: .infinity).small().allowsHitTesting(false)
-    }.frame(minHeight: showTable == nil ? 105 : 285)
+    }.frame(minHeight: showTable == nil ? 105 : 238)
   }
 }
 
@@ -398,30 +391,58 @@ struct Dashboard: View {
   var body: some View {
     let data = cache.read(m, hours: hours)
     let selected = selection(in: data.swings)
-    HStack {
-      Heading("Zajętość dysku", data.volumeName)
-      Period(hours: $hours)
+    DiskHeadline(
+      label: "Zajęte · " + data.volumeName,
+      value: m.live.map { decimal($0.percent, 2) + "%" } ?? "Brak pomiaru",
+      detail: m.live.map {
+        bytes($0.used) + " z " + bytes($0.total) + "   ·   Wolne " + bytes($0.free) + "   ·   "
+          + stamp($0)
+      } ?? ""
+    ) {
+      if m.live == nil {
+        Button {
+          m.tick()
+        } label: {
+          Label("Zmierz teraz", systemImage: "arrow.clockwise")
+        }.buttonStyle(Action(prominent: true))
+      } else if !m.paths.isEmpty {
+        Button {
+          m.scan(.watch, roots: m.paths)
+        } label: {
+          Label("Zmierz foldery", systemImage: "arrow.clockwise")
+        }.buttonStyle(Action(prominent: true)).disabled(m.running != nil)
+      } else {
+        Button("Wybierz foldery") { page = .settings }.buttonStyle(Action(prominent: true))
+      }
     }
-    if let point = m.live { summary(point, data.series.range) }
-    Trend(
-      series: data.series, hours: hours, swings: data.swings,
-      selected: selected.map { data.swings[$0].id }, select: { selectedID = $0 },
-      showTable: { page = .monitor }
-    )
+    VStack(alignment: .leading, spacing: 16) {
+      CarePalette.line.frame(height: 1)
+      HStack {
+        Text("Zmiany zajętości").font(face(16, .semibold)).accessibilityAddTraits(.isHeader)
+        Spacer()
+        Period(hours: $hours)
+      }
+      Trend(
+        series: data.series, hours: hours, swings: data.swings,
+        selected: selected.map { data.swings[$0].id }, select: { selectedID = $0 },
+        showTable: { page = .monitor }
+      )
+      if data.series.samples.isEmpty || !m.recording {
+        Button("Otwórz monitoring") {
+          page = .monitor
+        }
+        .buttonStyle(.plain).foregroundStyle(CarePalette.blue)
+      }
+    }
     if let selected {
-      SwingAnalysis(swing: data.swings[selected], letter: letters[selected])
+      SwingAnalysis(swing: data.swings[selected], letter: letters[selected], page: $page)
     }
     VStack(alignment: .leading, spacing: 14) {
       Divider()
       HStack {
-        Text("Obserwowane foldery").font(face(17, .bold))
-        if let latest = m.snapshots.last { Text("Skan · " + stamp(latest.sample)).small() }
+        Text("Obserwowane foldery").font(face(16, .semibold))
         Spacer()
-        if !m.paths.isEmpty {
-          Button("Zmierz ponownie") { m.scan(.watch, roots: m.paths) }.disabled(m.running != nil)
-        } else {
-          Button("Wybierz foldery") { page = .settings }
-        }
+        if let latest = m.snapshots.last { Text("Skan · " + stamp(latest.sample)).small() }
       }
       latest(data.scans)
       Divider()
@@ -451,9 +472,9 @@ struct Dashboard: View {
       DisclosureGroup("Narzędzia i ustawienia") {
         HStack {
           Button("Diagnostyka APFS") { page = .diagnostics }
-          Button("Projekty i narzędzia") { page = .development }
+          Button("Projekty") { page = .development }
           Button("Dostępy") { page = .access }
-          Button("Archiwum zewnętrzne") { page = .archive }
+          Button("Archiwum") { page = .archive }
         }.padding(.top, 8)
       }
     }
@@ -462,28 +483,6 @@ struct Dashboard: View {
   private func selection(in swings: [DiskSwing]) -> Int? {
     guard let selectedID else { return swings.indices.first }
     return swings.firstIndex { $0.id == selectedID } ?? swings.indices.first
-  }
-
-  private func summary(_ point: Sample, _ range: DiskRange?) -> some View {
-    let limits = range.map { decimal($0.low.percent, 2) + "–" + decimal($0.high.percent, 2) + "%" }
-    return HStack(alignment: .top, spacing: 14) {
-      metric(
-        "Zajęte", decimal(point.percent, 2) + "%", bytes(point.used) + " z " + bytes(point.total))
-      metric("Wolne", bytes(point.free), "Pomiar · " + stamp(point))
-      metric(
-        "Minimum i maksimum", limits ?? "—",
-        range.map {
-          pp($0.spread) + " · " + bytes($0.high.used - $0.low.used)
-        } ?? "Potrzebne dwa pomiary.")
-    }
-  }
-
-  private func metric(_ name: String, _ value: String, _ detail: String) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(name).small()
-      Text(value).font(face(26, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-      Text(detail).small()
-    }.frame(maxWidth: .infinity, alignment: .leading)
   }
 
   @ViewBuilder private func latest(_ scans: [Snapshot]) -> some View {
@@ -525,11 +524,18 @@ struct Dashboard: View {
 private struct SwingAnalysis: View {
   let swing: DiskSwing
   let letter: String
+  @Binding var page: Page
+  @EnvironmentObject private var m: Monitor
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       if swing.before != nil {
-        Text("Bilans zmiany " + letter).font(face(17, .bold))
+        CarePalette.line.frame(height: 1)
+        HStack {
+          Text("Bilans zmiany " + letter).font(face(16, .semibold))
+          Spacer()
+          Text(stamp(swing.start) + " → " + stamp(swing.end)).small()
+        }
         HStack(spacing: 12) {
           metric("Dysk", swing.change, .ink)
           metric(
@@ -561,7 +567,12 @@ private struct SwingAnalysis: View {
             ForEach(after.reports) { r in
               let old = before.reports.first { $0.path == r.path }
               let change = swing.comparable ? old.map { r.bytes - $0.bytes } : nil
-              tableRow(short(r.path), size(old), size(r), delta(change))
+              Button {
+                m.explorer = m.snapshots.last?.reports.first(where: { $0.path == r.path }) ?? r
+                page = .folders
+              } label: {
+                tableRow(short(r.path), size(old), size(r), delta(change)).contentShape(Rectangle())
+              }.buttonStyle(.plain).help("Otwórz ostatni odczyt folderu w eksploratorze")
             }
             if let total = swing.folderChange {
               Divider()
@@ -576,6 +587,7 @@ private struct SwingAnalysis: View {
         }
         DisclosureGroup("Docker, npm i Git") {
           diagnostics(before, after).padding(.top, 8)
+          Button("Otwórz projekty") { page = .development }
         }
         DisclosureGroup("Zakres skanów i pominięcia") {
           coverage(before, after).padding(.top, 8)

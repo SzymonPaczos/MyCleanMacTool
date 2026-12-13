@@ -27,13 +27,13 @@ struct StartupScreen: View {
       HStack(spacing: 0) {
         VStack(spacing: 0) {
           search
-          Divider()
+          CarePalette.line.frame(height: 1)
           if let catalog {
             HStack {
-              Text("Wyświetlono \(items.count) z \(catalog.items.count)").font(.caption)
+              Text("Wpisy · \(items.count) z \(catalog.items.count)").font(face(12, .medium))
               Spacer()
               if catalog.skipped > 0 {
-                Text("Pominięto \(catalog.skipped)").font(.caption).foregroundStyle(Color.amber)
+                Text("Pominięto \(catalog.skipped)").font(face(12)).foregroundStyle(Color.amber)
                   .help(
                     "Część plików lub katalogów była niedostępna albo nie spełniała warunków odczytu."
                   )
@@ -48,14 +48,14 @@ struct StartupScreen: View {
             Spacer()
           }
         }.frame(width: min(332, geo.size.width * 0.35))
-          .background(Color.adaptive(0xFAF9FC, 0x060306))
-        Divider()
+          .background(CarePalette.hover)
+        CarePalette.line.frame(width: 1)
         if let item = items.first(where: { $0.id == selectedID }) {
           ScrollView {
             StartupItemDetail(item: item, alias: names.alias(item)) { value in
               names.save(value, for: item)
               if !names.matches(item, query: query) { query = "" }
-            }.padding(.horizontal, geo.size.width < 860 ? 20 : 30).padding(.vertical, 24)
+            }.padding(.horizontal, geo.size.width < 860 ? 24 : 30).padding(.vertical, 24)
           }.id(item.id).frame(maxWidth: .infinity)
         } else if let catalog {
           if catalog.items.isEmpty {
@@ -64,7 +64,12 @@ struct StartupScreen: View {
               description: Text(
                 "Sprawdzono definicje LaunchAgents i LaunchDaemons poza katalogiem System."))
           } else if items.isEmpty {
-            ContentUnavailableView.search(text: query)
+            ContentUnavailableView {
+              Label("Brak pasujących wpisów", systemImage: "magnifyingglass")
+            } actions: {
+              Button("Wyczyść wyszukiwanie") { query = "" }
+                .buttonStyle(Action())
+            }
           } else {
             ContentUnavailableView("Wybierz wpis", systemImage: "sidebar.left")
           }
@@ -103,7 +108,7 @@ struct StartupScreen: View {
         }
         .keyboardShortcut("f").accessibilityLabel("Szukaj wpisu")
         TextField("Szukaj wpisu lub programu", text: $query).textFieldStyle(.plain)
-          .focused($searching).font(.body)
+          .focused($searching).font(face(13))
           .onExitCommand {
             query = ""
             searching = false
@@ -119,7 +124,7 @@ struct StartupScreen: View {
       }.padding(.horizontal, 10).frame(height: 34).box(CarePalette.pill, radius: 9)
         .overlay(
           RoundedRectangle(cornerRadius: 9).strokeBorder(
-            searching ? CarePalette.violet : CarePalette.line))
+            searching ? CarePalette.blue : CarePalette.line))
       Button {
         refresh += 1
       } label: {
@@ -137,7 +142,7 @@ private struct StartupRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       HStack {
-        Text(verbatim: alias ?? item.suggestedName).font(.body.weight(.medium))
+        Text(verbatim: alias ?? item.suggestedName).font(face(13, .semibold))
         Spacer(minLength: 0)
         if alias != nil {
           Image(systemName: "tag.fill").font(.caption).accessibilityLabel("Własna nazwa")
@@ -145,8 +150,8 @@ private struct StartupRow: View {
       }
       Text(verbatim: item.label).font(.system(.caption, design: .monospaced))
         .truncationMode(.middle).foregroundStyle(selected ? .primary : .secondary)
-      Text(verbatim: item.trigger).font(.caption).foregroundStyle(selected ? .primary : .secondary)
-    }.lineLimit(1).padding(.vertical, 7).help(item.label)
+      Text(verbatim: item.trigger).font(face(12)).foregroundStyle(selected ? .primary : .secondary)
+    }.lineLimit(1).padding(.vertical, 8).help(item.label)
       .accessibilityElement(children: .combine)
   }
 }
@@ -165,72 +170,71 @@ struct StartupItemDetail: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
-      VStack(alignment: .leading, spacing: 6) {
-        Label(item.scope, systemImage: "clock").font(.subheadline)
-          .foregroundStyle(CarePalette.secondary)
-        Text(verbatim: alias ?? item.suggestedName).font(.title.weight(.semibold))
-          .fixedSize(horizontal: false, vertical: true)
-        Text(verbatim: item.label).font(.system(.body, design: .monospaced))
-          .foregroundStyle(CarePalette.secondary).textSelection(.enabled)
-          .fixedSize(horizontal: false, vertical: true)
+      VStack(alignment: .leading, spacing: 7) {
+        Text(item.scope).font(face(12, .semibold)).tracking(0.5).textCase(.uppercase)
+          .foregroundStyle(CarePalette.blue)
+        Text(verbatim: item.label).font(face(22, .semibold)).tracking(-0.4)
+          .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+          .accessibilityAddTraits(.isHeader)
       }
-      section("Nazwa w aplikacji", note: alias == nil ? "Tylko lokalnie" : "Własna nazwa") {
-        HStack {
-          if alias == nil {
-            Text("Tytuł to propozycja na podstawie wpisu.").foregroundStyle(CarePalette.secondary)
-          } else {
-            Text("Propozycja").foregroundStyle(CarePalette.secondary)
-            Text(verbatim: item.suggestedName).fontWeight(.medium)
-          }
+      VStack(alignment: .leading, spacing: 10) {
+        detail("Źródło", short(item.id))
+        detail("Harmonogram", item.trigger)
+        detail("Program", item.executable ?? "Nie ustalono")
+        Text("Harmonogram pochodzi z pliku. Nie potwierdza, czy zadanie jest aktywne.")
+          .font(face(12)).foregroundStyle(CarePalette.secondary)
+      }
+      VStack(alignment: .leading, spacing: 10) {
+        CarePalette.line.frame(height: 1).padding(.bottom, 6)
+        Text("Nazwa w aplikacji").font(face(16, .semibold)).accessibilityAddTraits(.isHeader)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Text("Propozycja").foregroundStyle(CarePalette.secondary)
+          Text(verbatim: item.suggestedName).fontWeight(.medium)
           Spacer(minLength: 4)
           Button("Użyj propozycji") {
             draft = item.suggestedName
             editing = true
-          }
-          .buttonStyle(.link)
-        }.font(.callout).fixedSize(horizontal: false, vertical: true)
-        HStack {
+          }.buttonStyle(.link).foregroundStyle(CarePalette.blue).fixedSize()
+        }.font(face(13)).fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 8) {
           TextField("Wpisz własną nazwę", text: $draft).textFieldStyle(.roundedBorder)
-            .focused($editing).onSubmit { commit() }.onExitCommand {
+            .controlSize(.large).focused($editing).onSubmit { commit() }.onExitCommand {
               draft = alias ?? ""
               editing = false
             }
-          Button("Zapisz") { commit() }.buttonStyle(.borderedProminent).disabled(!ready)
+          Button("Zapisz") { commit() }.buttonStyle(Action(prominent: true))
+            .disabled(!ready).fixedSize()
           if alias != nil {
             Button("Przywróć") {
               save(nil)
               draft = ""
-            }.buttonStyle(.bordered)
+            }.buttonStyle(Action()).fixedSize()
               .help("Usuń własną nazwę i wróć do propozycji")
           }
-        }.controlSize(.large)
+        }
+        let invalid = !draft.isEmpty && StartupNames.normalized(draft) == nil
         Text(
-          !draft.isEmpty && StartupNames.normalized(draft) == nil
+          invalid
             ? "Użyj jednej linii i maksymalnie 80 znaków."
-            : "Zmiana nazwy dotyczy tylko MyCleanMacTool."
-        ).font(.caption)
-          .foregroundStyle(CarePalette.secondary)
+            : "Nazwę zapisujesz tylko na tym Macu. Wpis w systemie pozostaje bez zmian."
+        )
+        .font(face(12)).foregroundStyle(invalid ? Color.amber : CarePalette.secondary)
       }
-      section("Szczegóły wpisu", note: "Tylko odczyt") {
-        detail("Źródło", short(item.id))
-        Divider()
-        detail("Program", item.executable ?? "Nie ustalono")
-        Divider()
-        detail("Harmonogram", item.trigger)
-        Text("Harmonogram pochodzi z pliku. Nie potwierdza, czy zadanie jest aktywne.")
-          .font(.caption).foregroundStyle(CarePalette.secondary)
-      }
-      section("Wyjaśnienie AI", note: "Opcjonalne") {
-        HStack(spacing: 16) {
-          Text("Przed użyciem modelu zobaczysz, jakie dane otrzyma.")
-            .font(.callout).fixedSize(horizontal: false, vertical: true)
+      VStack(spacing: 16) {
+        CarePalette.line.frame(height: 1)
+        HStack(spacing: 12) {
+          VStack(alignment: .leading, spacing: 5) {
+            Text("Co robi ten wpis?").font(face(16, .semibold)).accessibilityAddTraits(.isHeader)
+            Text("Najpierw zobaczysz, jakie dane otrzyma model.")
+              .font(face(12)).foregroundStyle(CarePalette.secondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
           Spacer(minLength: 0)
           Button {
             showingAI = true
           } label: {
             Label("Zapytaj AI", systemImage: "sparkles")
-          }
-          .buttonStyle(.bordered).controlSize(.large).fixedSize()
+          }.buttonStyle(Action()).fixedSize()
         }
       }
     }.onAppear { draft = alias ?? "" }
@@ -244,27 +248,11 @@ struct StartupItemDetail: View {
     editing = false
   }
 
-  private func section<Content: View>(
-    _ title: String, note: String, @ViewBuilder content: () -> Content
-  ) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
-      HStack {
-        Text(title).font(.headline)
-        Spacer()
-        Text(note).font(.caption).foregroundStyle(CarePalette.secondary)
-      }
-      content()
-    }.padding(.horizontal, 20).padding(.vertical, 16)
-      .background(Color.adaptive(0xFAF9FC, 0x0B080B), in: RoundedRectangle(cornerRadius: 16))
-      .overlay(
-        RoundedRectangle(cornerRadius: 16).strokeBorder(CarePalette.line).allowsHitTesting(false))
-  }
-
   private func detail(_ name: String, _ value: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
-      Text(name).font(.callout).foregroundStyle(CarePalette.secondary)
+      Text(name).font(face(13)).foregroundStyle(CarePalette.secondary)
         .frame(width: 98, alignment: .leading)
-      Text(verbatim: value).textSelection(.enabled).font(.body)
+      Text(verbatim: value).textSelection(.enabled).font(face(13, .medium))
         .fixedSize(horizontal: false, vertical: true)
     }
   }

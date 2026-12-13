@@ -8,143 +8,182 @@ struct ArchiveScreen: View {
   @State private var exceptions = false
   @State private var results: (filter: ArchiveFilter, indices: [Int])?
 
+  @FocusState private var searching: Bool
+
   var body: some View {
-    Heading(
-      "Archiwum zewnętrzne",
-      "Wybierz folder i sprawdź proponowany układ. Zaznaczenie określa, które pliki dostaną nową ścieżkę w planie."
-    )
-    HStack(alignment: .top, spacing: 14) {
-      Image(systemName: "checkmark.shield").font(.title2).foregroundStyle(Color.actionTint)
-      VStack(alignment: .leading, spacing: 4) {
-        Text("Tryb podglądu").font(face(14, .bold))
-        Text(
-          "Skan nie przenosi ani nie usuwa plików. Plan powstaje na podstawie nazw i metadanych."
-        ).foregroundStyle(Color.sub)
-      }
-      Spacer()
-      Button("Zaproponuj porządek…") {
-        guard let path = m.choose() else { return }
-        m.scan(.archive, roots: [path])
-      }.buttonStyle(Action(prominent: true)).disabled(m.running != nil).fixedSize()
-    }.padding(16).box(.notice)
-      .onChange(of: m.archive?.plan.measuredAt) {
-        query = ""
-        exceptions = false
-        limit = 100
-      }
-    if m.running == .archive {
-      ProgressView("Trwa odczyt metadanych…").frame(maxWidth: .infinity)
-    } else if let selection = m.archive {
-      volume(selection.plan)
-      HStack(alignment: .top, spacing: 18) {
+    Group {
+      if m.running == .archive {
+        ProgressView("Przygotowuję plan na podstawie nazw i metadanych…")
+          .frame(maxWidth: .infinity, minHeight: 340)
+      } else if let selection = m.archive {
+        summary(selection)
         table(selection)
-        summary(selection).frame(width: 248)
+        Button("Wróć do Auto Care") { page = .overview }.buttonStyle(.link).foregroundStyle(
+          CarePalette.blue)
+      } else {
+        ready
       }
-    } else {
-      Panel("Zanim zaczniesz", "externaldrive") {
-        Text(
-          "Wskaż folder na zamontowanym dysku. Jeden plan obejmuje do 100 000 pozycji. Skan możesz przerwać na pasku stanu."
-        )
-        Text(
-          "Aplikacja zachowuje strukturę podfolderów w każdej kategorii. Pakiety, repozytoria i niejednoznaczne nazwy wymagają osobnego sprawdzenia."
-        ).foregroundStyle(Color.sub)
-        Button("Sprawdź dostęp do dysku") { page = .access }
-      }
+    }
+    .onChange(of: m.archive?.plan.measuredAt) {
+      query = ""
+      exceptions = false
+      limit = 100
+      results = nil
     }
   }
 
-  private func volume(_ plan: Archive) -> some View {
-    Panel(plan.volumeName ?? "Wybrany wolumen", "externaldrive") {
-      Text(short(plan.root)).textSelection(.enabled).font(.system(size: 13, design: .monospaced))
-      HStack(spacing: 12) {
-        if let total = plan.totalBytes, let free = plan.freeBytes, total > 0,
-          (0...total).contains(free)
-        {
-          metric(
-            "Zajęte na wolumenie",
-            bytes(total - free) + " · " + decimal(100 * Double(total - free) / Double(total), 0)
-              + "%")
-          metric("Wolne", bytes(free))
-        }
-        metric(
-          "Ostatni skan",
-          plan.measuredAt.formatted(
-            .dateTime.day().month().hour().minute().locale(Locale(identifier: "pl_PL"))))
-      }
-      HStack {
-        Text("Odczyt jednorazowy. Po zmianie zawartości dysku utwórz nowy plan.").small()
-        Spacer()
-        Button("Przejdź do dostępów") { page = .access }
-      }
-      omissions(plan.skipped, plan.errors)
-    }
+  private func choose(_ initial: Bool) -> some View {
+    Button {
+      guard let path = m.choose() else { return }
+      m.scan(.archive, roots: [path])
+    } label: {
+      Label(initial ? "Zaproponuj porządek…" : "Nowy plan…", systemImage: "folder")
+    }.buttonStyle(Action(prominent: initial)).disabled(m.running != nil || m.exporting)
+      .fixedSize()
   }
 
-  private func metric(_ name: String, _ value: String) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      Text(name).small()
-      Text(value).font(face(18, .bold)).monospacedDigit()
-    }.frame(maxWidth: .infinity, alignment: .leading).padding(12).box(.canvas, radius: 10)
+  @ViewBuilder private var ready: some View {
+    VStack(spacing: 0) {
+      Image(systemName: "externaldrive").font(.system(size: 34, weight: .medium))
+        .foregroundStyle(CarePalette.blue).frame(width: 76, height: 76)
+        .background(CarePalette.tile, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityHidden(true)
+      Text("Zaplanuj porządek w archiwum").font(face(24, .bold)).tracking(-0.6)
+        .padding(.top, 20).accessibilityAddTraits(.isHeader)
+      Text(
+        "Wybierz folder na podłączonym dysku. Zobacz, jak pogrupować pliki według typu i zachować układ podfolderów."
+      )
+      .font(face(14)).foregroundStyle(CarePalette.secondary).lineSpacing(3)
+      .frame(maxWidth: 430).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+      choose(true).padding(.top, 24)
+      Text("Tylko podgląd. Pliki pozostaną na miejscu.").small().padding(.top, 14)
+      Button("Sprawdź dostęp do dysku") { page = .access }
+        .buttonStyle(.link).foregroundStyle(CarePalette.blue).font(face(13)).padding(.top, 12)
+    }.multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 355)
+      .overlay(alignment: .bottom) { CarePalette.line.frame(height: 1) }
+    DisclosureGroup("Jak powstaje plan?") {
+      Text(
+        "Aplikacja sprawdza nazwy i metadane do 100 000 pozycji. Pakiety, repozytoria i niejednoznaczne nazwy wymagają osobnego sprawdzenia. Plan możesz zapisać jako plik JSON."
+      )
+      .small().fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+    }.font(face(13, .medium))
   }
 
   private func summary(_ selection: ArchiveSelection) -> some View {
-    let count = selection.proposed
-    return VStack(alignment: .leading, spacing: 14) {
-      Text("Podsumowanie planu").font(face(17, .bold))
-      Text("Zaznaczono \(selection.count) z \(count) propozycji")
-      metric("Rozmiar na dysku", bytes(selection.bytes))
-      Text("To alokacja wybranych plików. Samo uporządkowanie folderów nie zwalnia miejsca.")
-        .small()
-      Button("Zaznacz wszystko") { m.archive?.setAll(true) }.disabled(selection.count == count)
-      Button("Odznacz wszystko") { m.archive?.setAll(false) }.disabled(selection.count == 0)
-      Text(
-        "Wybór dotyczy całego planu. Pliki XMP i AAE są zaznaczane razem z powiązanymi zdjęciami."
-      ).small()
-      Divider()
-      Button(m.exporting ? "Eksportowanie…" : "Eksportuj plan JSON…") { m.exportPlan() }
-        .buttonStyle(Action(prominent: true)).disabled(m.exporting || m.live == nil)
-      Text("Eksport zawiera też ścieżki pominiętych pozycji i powody pominięcia.").small()
-      Button("Wróć do Auto Care") { page = .overview }
-    }.padding(16).box()
+    let plan = selection.plan
+    let time = plan.measuredAt.formatted(
+      .dateTime.day().month().hour().minute().locale(Locale(identifier: "pl_PL")))
+    return VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Plan archiwum · \(time)").font(face(12, .semibold)).tracking(0.5)
+            .textCase(.uppercase).foregroundStyle(CarePalette.blue)
+          Text(verbatim: short(plan.root)).font(face(20, .semibold))
+            .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(plan.root)
+        }.accessibilityAddTraits(.isHeader)
+        Spacer(minLength: 4)
+        choose(false)
+        Button {
+          m.exportPlan()
+        } label: {
+          Label(
+            m.exporting ? "Eksportowanie…" : "Eksportuj plan JSON…",
+            systemImage: "square.and.arrow.up")
+        }.buttonStyle(Action(prominent: true)).disabled(m.exporting || m.live == nil).fixedSize()
+      }
+      HStack {
+        DisclosureGroup {
+          VStack(alignment: .leading, spacing: 5) {
+            Text(verbatim: short(plan.root)).textSelection(.enabled)
+            if let total = plan.totalBytes, let free = plan.freeBytes, total > 0,
+              (0...total).contains(free)
+            {
+              Text(
+                "Zajęte \(bytes(total - free)) (\(decimal(100 * Double(total - free) / Double(total), 0))%) · Wolne \(bytes(free))"
+              )
+              .monospacedDigit()
+            }
+            Text("Po zmianie zawartości dysku utwórz nowy plan.")
+          }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+        } label: {
+          Label(plan.volumeName ?? "Wybrany dysk", systemImage: "externaldrive")
+        }.foregroundStyle(CarePalette.secondary)
+        Spacer()
+        Button("Sprawdź dostępy") { page = .access }.buttonStyle(.link).foregroundStyle(
+          CarePalette.blue
+        ).fixedSize()
+      }.font(face(13))
+      omissions(plan.skipped, plan.errors)
+      Label(
+        "Pliki pozostaną na miejscu. JSON zawiera prywatne ścieżki wszystkich pozycji i powody pominięć.",
+        systemImage: "lock"
+      ).small().fixedSize(horizontal: false, vertical: true)
+    }
   }
 
   private func table(_ selection: ArchiveSelection) -> some View {
     let plan = selection.plan
     let filter = ArchiveFilter(scan: plan.measuredAt, query: query, exceptions: exceptions)
-    let rows = results?.indices ?? []
+    let unfiltered = query.isEmpty && !exceptions
+    let rows = unfiltered ? Array(plan.rows.indices.prefix(limit)) : results?.indices ?? []
+    let count = selection.proposed
     return VStack(alignment: .leading, spacing: 12) {
-      Text("Proponowany układ").font(face(17, .bold))
-      TextField("Szukaj w ścieżkach i kategoriach", text: $query).textFieldStyle(.roundedBorder)
-        .onChange(of: query) { limit = 100 }
-      Toggle("Tylko do sprawdzenia (\(plan.rows.count - selection.proposed))", isOn: $exceptions)
-        .onChange(of: exceptions) { limit = 100 }
-      if results?.filter != filter {
+      CarePalette.line.frame(height: 1)
+      HStack {
+        Text("Cały plan").font(face(16, .semibold)).accessibilityAddTraits(.isHeader)
+        Text(
+          "Wybrano \(selection.count) z \(count) propozycji · \(bytes(selection.bytes)) na dysku"
+        )
+        .font(face(13)).foregroundStyle(CarePalette.secondary).monospacedDigit()
+        Spacer()
+        HStack(spacing: 14) {
+          Button("Zaznacz wszystko") { m.archive?.setAll(true) }
+            .disabled(selection.count == count).opacity(selection.count == count ? 0.5 : 1)
+          Button("Odznacz wszystko") { m.archive?.setAll(false) }
+            .disabled(selection.count == 0).opacity(selection.count == 0 ? 0.5 : 1)
+        }.buttonStyle(.link).foregroundStyle(CarePalette.blue).font(face(13))
+      }
+      Text(
+        "Obie akcje obejmują też wyniki ukryte przez filtr. Zdjęcia i powiązane pliki XMP lub AAE wybierasz razem."
+      ).small()
+      HStack(spacing: 18) {
+        TextField("Szukaj w ścieżkach i kategoriach", text: $query).textFieldStyle(.roundedBorder)
+          .focused($searching).onChange(of: query) { limit = 100 }
+          .onExitCommand {
+            query = ""
+            searching = false
+          }
+        Toggle("Tylko do sprawdzenia (\(plan.rows.count - count))", isOn: $exceptions)
+          .onChange(of: exceptions) { limit = 100 }.fixedSize()
+      }.font(face(13))
+      if !unfiltered && results?.filter != filter {
         ProgressView("Filtrowanie…").controlSize(.small)
       } else if rows.isEmpty {
         Text(plan.rows.isEmpty ? "Brak pozycji w planie." : "Brak wyników dla tego filtra.").small()
       } else {
         HStack {
-          Text("Uwzględnij · plik i proponowana ścieżka")
+          Text("Plik i proponowana ścieżka")
           Spacer()
           Text("Na dysku")
-        }.small().padding(10).background(Color.canvas)
+        }.small()
         LazyVStack(alignment: .leading, spacing: 10) {
           ForEach(rows.prefix(limit), id: \.self) { i in
+            CarePalette.line.frame(height: 1)
             row(plan.rows[i], index: i)
-            Divider()
           }
         }
-        if rows.count > limit { Button("Pokaż kolejne 100") { limit += 100 } }
+        if (unfiltered ? plan.rows.count : rows.count) > limit {
+          Button("Pokaż kolejne 100") { limit += 100 }
+        }
       }
-    }.padding(16).frame(maxWidth: .infinity, alignment: .leading).box()
-      .task(id: filter) {
-        if results?.filter == filter { return }
-        if !query.isEmpty { try? await Task.sleep(for: .milliseconds(130)) }
-        guard !Task.isCancelled, let indices = try? await filter.indices(in: plan),
-          !Task.isCancelled
-        else { return }
-        results = (filter, indices)
-      }
+    }.task(id: filter) {
+      guard !unfiltered, results?.filter != filter else { return }
+      if !query.isEmpty { try? await Task.sleep(for: .milliseconds(130)) }
+      guard !Task.isCancelled, let indices = try? await filter.indices(in: plan),
+        !Task.isCancelled
+      else { return }
+      results = (filter, indices)
+    }
   }
 
   private func row(_ proposal: Proposal, index: Int) -> some View {

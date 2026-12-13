@@ -73,11 +73,11 @@ final class LayoutTests: XCTestCase {
         let view = NSHostingController(
           rootView:
             ScrollView {
-              VStack(alignment: .leading) { screen }.padding(.horizontal, index == 0 ? 0 : 28)
+              VStack(alignment: .leading) { screen }.padding(.horizontal, index == 0 ? 0 : 36)
             }
             .environment(\.colorScheme, scheme).environmentObject(model).buttonStyle(Action()).font(
               face()))
-        for width: CGFloat in [813, 973] {
+        for width: CGFloat in [825, 985] {
           let fit = view.sizeThatFits(in: CGSize(width: width, height: 576))
           XCTAssertLessThanOrEqual(fit.width, width + 1, "Screen \(index)")
           XCTAssertGreaterThan(fit.height, 0)

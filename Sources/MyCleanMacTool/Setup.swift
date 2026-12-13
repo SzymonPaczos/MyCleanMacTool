@@ -11,44 +11,42 @@ struct Setup: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 22) {
-        HStack(spacing: 12) {
-          Image(systemName: step ? "folder.badge.gearshape" : "internaldrive").font(
-            .system(size: 25)
-          ).foregroundStyle(Color.actionTint)
-          Text(step ? "02    /    Zakres pomiarów" : "01    /    Wybór źródeł")
-            .captionStyle()
-        }
+        Text(step ? "KROK 2 Z 2   ·   ZAKRES POMIARÓW" : "WYBÓR ŹRÓDEŁ")
+          .font(face(12, .semibold)).tracking(0.5).foregroundStyle(CarePalette.blue)
         if !step {
           Heading(
-            "Co chcesz sprawdzić?", "Wybierz źródła. W każdej chwili możesz zmienić ten wybór.")
-          VStack(spacing: 10) {
+            "Co chcesz sprawdzić?", "Możesz wybrać oba źródła i zmienić je później w Ustawieniach.")
+          VStack(spacing: 0) {
             option(
-              "desktopcomputer", "Ten Mac",
-              "Historia wolnego miejsca, przyrosty i diagnostyka folderów.", $mac)
+              "desktopcomputer", "Ten Mac", "Obserwuj zajętość dysku i zmiany w folderach.", $mac)
             option(
               "externaldrive", "Dysk zewnętrzny",
-              "Zobacz zawartość archiwum i proponowany układ plików.", $external)
-            option("icloud", "Chmury", "Kopie lokalne i miejsce na koncie.", nil)
-            option("envelope", "Poczta", "Załączniki i rozmiar skrzynek.", nil)
+              "Otwórz Archiwum i wybierz folder do jednorazowego skanu.", $external)
+          }
+          if !mac && external {
+            Text(
+              "Wybranie tylko dysku zewnętrznego wyłączy monitoring Maca i usunie wybór folderów. Historia dysku zostanie."
+            ).small()
           }
         } else {
           Heading(
             "Co obserwować na Macu?",
-            "Pomiar dysku co minutę. Rozmiary wybranych folderów sprawdzimy co \(m.interval) min.")
+            "Pomiar dysku co minutę. Skan wybranych folderów co \(m.interval) min.")
           Toggle("Zapisuj historię na tym Macu, gdy aplikacja działa", isOn: $record)
           Roots(selected: $chosen)
         }
+        CarePalette.line.frame(height: 1)
         HStack {
-          Button(step ? "Wstecz" : "Pomiń na razie") {
+          Button(step ? "Wstecz" : m.configured ? "Anuluj" : "Pomiń na razie") {
             if step {
               step = false
             } else {
               if !m.configured { m.configure([], record: false) }
               finish(false)
             }
-          }
+          }.buttonStyle(Action()).keyboardShortcut(.cancelAction)
           Spacer()
-          Button(step || !mac ? "Otwórz aplikację" : "Dalej") {
+          Button(mac && !step ? "Dalej" : external ? "Otwórz Archiwum" : "Zastosuj") {
             if mac && !step {
               step = true
             } else {
@@ -59,43 +57,34 @@ struct Setup: View {
             .defaultAction)
         }
         Label(
-          "Dane zostają na Macu. Aplikacja nie przenosi ani nie usuwa Twoich plików.",
-          systemImage: "lock"
+          "Pomiary zostają na Macu. Skan nie przenosi ani nie usuwa plików.", systemImage: "lock"
         ).small()
-      }.padding(.vertical, 32).frame(width: 640).frame(maxWidth: .infinity)
+      }.padding(.vertical, 32).frame(maxWidth: 640).padding(.horizontal, 36)
+        .frame(maxWidth: .infinity).foregroundStyle(CarePalette.ink)
     }.onAppear {
       chosen = m.configured ? m.paths : [Monitor.home]
       record = !m.configured || m.recording
     }
   }
 
-  func option(_ icon: String, _ title: String, _ info: String, _ binding: Binding<Bool>?)
+  private func option(_ icon: String, _ title: String, _ info: String, _ binding: Binding<Bool>)
     -> some View
   {
-    let active = binding?.wrappedValue == true
-    return Button {
-      binding?.wrappedValue.toggle()
-    } label: {
-      HStack(spacing: 16) {
-        Image(systemName: icon).font(.system(size: 20)).frame(width: 32).foregroundStyle(
-          active ? Color.actionTint : Color.sub)
-        VStack(alignment: .leading, spacing: 5) {
-          Text(title).font(face(15, .semibold))
-          Text(info).font(face(12)).foregroundStyle(Color.sub)
-        }
-        Spacer()
-        if binding == nil {
-          Text("W planie").small()
-        } else {
-          Image(systemName: active ? "checkmark.square.fill" : "square").font(.system(size: 19))
-            .foregroundStyle(active ? Color.actionTint : Color.sub)
-        }
-      }.padding(.horizontal, 20).frame(height: 76).box(active ? .elevated : .panel)
-        .overlay(
-          RoundedRectangle(cornerRadius: 10).stroke(
-            active ? Color.actionTint.opacity(0.65) : Color.clear)
-        )
-    }.buttonStyle(.plain).disabled(binding == nil)
+    VStack(spacing: 0) {
+      CarePalette.line.frame(height: 1)
+      Toggle(isOn: binding) {
+        HStack(spacing: 14) {
+          Image(systemName: icon).font(.system(size: 19))
+            .foregroundStyle(binding.wrappedValue ? CarePalette.blue : CarePalette.secondary)
+            .frame(width: 38, height: 38)
+            .background(CarePalette.tile, in: RoundedRectangle(cornerRadius: 10))
+          VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(face(15, .semibold))
+            Text(info).small()
+          }
+        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+      }.toggleStyle(.switch).tint(CarePalette.blue).padding(.vertical, 16)
+    }
   }
 }
 
@@ -104,34 +93,52 @@ struct Roots: View {
   @Binding var selected: [String]
   var body: some View {
     Panel("Obserwowane foldery", "folder") {
+      Text(
+        "Po zmianie zakresu porównania folderów zaczną się od nowa. Historia zajętości dysku zostanie."
+      ).small()
       Toggle(
-        "Katalog domowy wraz z ukrytymi folderami • zgodnie z zakładką Dostępy",
         isOn: Binding(
           get: { selected == [Monitor.home] },
           set: { selected = $0 ? [Monitor.home] : [] }
-        ))
+        )
+      ) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Cały katalog domowy").font(face(14, .semibold))
+          Text("Także ukryte foldery. Chronione miejsca włączysz osobno w zakładce Dostępy.")
+            .small()
+        }.frame(maxWidth: .infinity, alignment: .leading)
+      }.toggleStyle(.switch).tint(CarePalette.blue)
       if selected != [Monitor.home] {
-        ForEach(m.suggestions + selected.filter { !m.suggestions.contains($0) }, id: \.self) {
-          path in
-          Toggle(
-            isOn: Binding(
-              get: { selected.contains(path) },
-              set: { value in
-                if value { add(path) } else { selected.removeAll { $0 == path } }
-              })
-          ) {
-            Text(short(path)).lineLimit(1).truncationMode(.middle).help(path)
+        let suggested = m.isPreview ? [] : m.suggestions
+        VStack(alignment: .leading, spacing: 10) {
+          ForEach(suggested + selected.filter { !suggested.contains($0) }, id: \.self) { path in
+            Toggle(
+              isOn: Binding(
+                get: { selected.contains(path) },
+                set: { value in
+                  if value { add(path) } else { selected.removeAll { $0 == path } }
+                })
+            ) {
+              Text(short(path)).lineLimit(1).truncationMode(.middle).help(path)
+            }
           }
         }
         HStack {
           Button("Dodaj folder…") { if let path = m.choose() { add(path) } }
           Spacer()
-          Text("\(selected.count) wybrano").small()
+          Text(
+            selected.isEmpty
+              ? "Bez folderów mierzymy tylko zajętość dysku."
+              : "Wybrane foldery · \(selected.count)"
+          ).small()
         }
       }
-      Text(
-        "Zapisujemy lokalnie rozmiary i ścieżki największych pozycji. Rozpoznajemy worktree po krótkim pliku .git. Chronione foldery włączysz w zakładce Dostępy."
-      ).small().fixedSize(horizontal: false, vertical: true)
+      DisclosureGroup("Jakie dane zapisuje skan?") {
+        Text(
+          "Zapisujemy lokalnie rozmiary i ścieżki największych pozycji. Do rozpoznania worktree odczytujemy krótki plik .git."
+        ).small()
+          .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+      }.font(face(13, .medium))
     }
   }
   func add(_ path: String) {
@@ -151,29 +158,51 @@ struct Preferences: View {
   @Binding var setup: Bool
   @State var clear = false
   var body: some View {
-    Heading("Ustawienia skanu", "Zmiany zapisują się na tym Macu.")
-    Panel("Historia i harmonogram", "clock") {
-      Toggle(
-        "Monitoruj zajętość co minutę", isOn: Binding(get: { m.recording }, set: m.setRecording))
-      Picker("Odczyt folderów", selection: $m.interval) {
-        ForEach([1, 5, 15, 30, 60], id: \.self) { n in Text("Co \(n) min").tag(n) }
-      }.frame(width: 260).onChange(of: m.interval) { _, value in m.setInterval(value) }
-      Text(
-        "Historia dysku do 90 dni. Historia folderów do 8 dni, do 200 ostatnich porównań w widoku. Zamknięcie okna pozostawia aplikację na pasku menu. Zakończenie aplikacji przerywa pomiary."
-      ).small()
-      HStack {
-        Button("Wybierz źródła ponownie") { setup = true }
-        Button("Wyczyść historię…") { clear = true }
-      }.disabled(m.running != nil)
-        .confirmationDialog("Usunąć lokalną historię pomiarów?", isPresented: $clear) {
-          Button("Usuń historię", role: .destructive) { m.clear() }
-          Button("Anuluj", role: .cancel) {}
-        } message: {
-          Text(
-            "To usunie zapisane pomiary dysku i folderów. Obserwowane pliki pozostaną bez zmian.")
-        }
+    HStack(spacing: 16) {
+      Heading(
+        "Ustawienia skanu",
+        m.running == nil
+          ? "Zmiany zapisują się na tym Macu."
+          : "Foldery i źródła możesz zmienić po zakończeniu skanu.")
+      Button("Wybierz źródła ponownie") { setup = true }
+        .buttonStyle(Action(prominent: true)).fixedSize().disabled(m.running != nil)
     }
     Roots(selected: Binding(get: { m.paths }, set: m.updateRoots)).disabled(m.running != nil)
-    if m.running != nil { Button("Zatrzymaj skan, aby zmienić foldery") { m.cancel() } }
+    Panel("Harmonogram", "clock") {
+      Toggle(isOn: Binding(get: { m.recording }, set: m.setRecording)) {
+        Text("Monitoruj zajętość dysku co minutę").font(face(14, .semibold))
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }.toggleStyle(.switch).tint(CarePalette.blue)
+      HStack {
+        Text("Skan folderów").font(face(14))
+        Spacer()
+        Picker("Skan folderów", selection: $m.interval) {
+          ForEach([1, 5, 15, 30, 60], id: \.self) { n in Text("Co \(n) min").tag(n) }
+        }.labelsHidden().frame(width: 124).onChange(of: m.interval) { _, value in
+          m.setInterval(value)
+        }
+      }
+      Text(
+        m.recording
+          ? "Po zamknięciu okna pomiary trwają w tle. Zakończenie aplikacji je zatrzymuje."
+          : "Automatyczne pomiary są wyłączone. W Auto Care nadal możesz uruchomić skan ręcznie."
+      ).small()
+    }
+    Panel("Historia pomiarów", "clock.arrow.circlepath") {
+      HStack(spacing: 18) {
+        Text(
+          "Pomiary dysku przechowujemy do 90 dni, a folderów do 8 dni. Widać do 200 ostatnich porównań."
+        ).small()
+          .frame(maxWidth: .infinity, alignment: .leading)
+        Button("Wyczyść historię…") { clear = true }.disabled(m.running != nil)
+          .confirmationDialog("Usunąć lokalną historię pomiarów?", isPresented: $clear) {
+            Button("Usuń historię", role: .destructive) { m.clear() }
+            Button("Anuluj", role: .cancel) {}
+          } message: {
+            Text(
+              "To usunie zapisane pomiary dysku i folderów. Obserwowane pliki pozostaną bez zmian.")
+          }
+      }
+    }
   }
 }
