@@ -21,6 +21,7 @@ Weryfikacja lokalna obejmuje 91 testów Swift, 10 testów ścieżek UX, 5 testó
 
 ## Decyzje projektowe
 
+- **Interfejs macOS.** Zaakceptowano wygląd i animacje Auto Care oraz układ pozostałych dziewięciu zakładek w wersji 0.9.0. Te widoki są punktem odniesienia dla kolejnych funkcji.
 - **Zakres na starcie.** W [pierwszej wersji](https://github.com/SzymonPaczos/MyCleanMacTool/commit/6e1c63a) konfiguracja poprzedzała pomiary. [Automatyczny start](https://github.com/SzymonPaczos/MyCleanMacTool/commit/8cdb498) pozwala od razu tworzyć historię. [Oddzielne zgody](https://github.com/SzymonPaczos/MyCleanMacTool/commit/6acbaab) pozwalają pominąć chronione foldery. Zmiana zakresu rozpoczyna nowe porównanie folderów i zachowuje historię dysku.
 - **Wiarygodność pomiaru.** Wykres pokazuje zmianę zajętości wolumenu. Skan katalogu mierzy przydzielone bloki. Aplikacja nie identyfikuje procesu odpowiedzialnego za zapis. Pominięcie folderu nie oznacza zwolnienia miejsca.
 - **Granica zapisu.** Skaner pozostawia pliki na miejscu. Historia zostaje na Macu. Zaznaczenie w archiwum zmienia plan. Rozmiar zaznaczonych plików nie przesądza o możliwym odzysku miejsca.
