@@ -234,6 +234,12 @@ struct MyClean: App {
         openWindow(id: "main")
       }
       if model.configured {
+        AdvisorMenu(session: model.advisor) {
+          model.showAdvisor = true
+          NSApp.activate(ignoringOtherApps: true)
+          openWindow(id: "main")
+        }
+        Divider()
         Button(model.recording ? "Wstrzymaj monitoring" : "Wznów monitoring") {
           model.setRecording(!model.recording)
         }
@@ -267,8 +273,6 @@ struct Shell: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
   @State private var selection: CareSelection?
-  @StateObject private var advisor = AdvisorSession()
-  @State private var showAdvisor = false
   var body: some View {
     Group {
       if !m.configured || setup {
@@ -311,20 +315,16 @@ struct Shell: View {
       if !m.isPreview && driveFixtures == nil { drives.start() }
       if let report = m.explorer { workspace.remember(report) }
     }
-    .sheet(isPresented: $showAdvisor) {
-      AdvisorPanel(session: advisor) { target in
+    .sheet(isPresented: $m.showAdvisor) {
+      AdvisorPanel(session: m.advisor) { target in
         selection = nil
         navigate(target)
       }.environmentObject(m)
     }
-    .onChange(of: m.snapshots.last?.sample.time) { _, time in
-      guard advisor.watching, time != nil, m.recoveryError == nil else { return }
-      advisor.scanned(m)
+    .onDisappear {
+      m.showAdvisor = false
+      m.advisor.clearChat()
     }
-    .onChange(of: m.recording) { _, value in if !value { advisor.pauseWatching() } }
-    .onChange(of: AdvisorScope(m)) { _, _ in advisor.clear() }
-    .onChange(of: setup) { _, value in if value { advisor.clear() } }
-    .onDisappear { advisor.clear() }
     .onReceive(m.$explorer) { report in
       guard let report else { return }
       workspace.remember(report)
@@ -552,22 +552,7 @@ struct Shell: View {
         .font(face(12)).foregroundStyle(CarePalette.secondary)
       }
       Divider().frame(height: 17)
-      Button {
-        showAdvisor = true
-      } label: {
-        Label(
-          advisor.watching ? "Obserwacja (\(advisor.remaining))" : "Asystent",
-          systemImage: advisor.unread ? "bubble.left.fill" : "bubble.left"
-        )
-        .font(face(13, .medium)).foregroundStyle(Color.actionTint)
-      }.buttonStyle(.plain).fixedSize().keyboardShortcut("j", modifiers: [.command, .shift])
-      if advisor.watching || advisor.busy {
-        Button {
-          advisor.stop()
-        } label: {
-          Image(systemName: "stop.circle").foregroundStyle(Color.actionTint)
-        }.buttonStyle(.plain).help("Zatrzymaj asystenta").accessibilityLabel("Zatrzymaj asystenta")
-      }
+      AdvisorButton(session: m.advisor) { m.showAdvisor = true }
     }.padding(.leading, sidebarHidden ? 94 : 22).padding(.trailing, 28).frame(height: 52)
   }
 
@@ -701,6 +686,40 @@ private struct AccessReminder: View {
         Spacer()
         Button("Sprawdź zakresy") { page = .access }.fixedSize()
       }.padding(14).box(.notice)
+    }
+  }
+}
+
+private struct AdvisorButton: View {
+  @ObservedObject var session: AdvisorSession
+  let open: () -> Void
+  var body: some View {
+    Button(action: open) {
+      Label(
+        session.analyzing ? "Analizuję…" : "Asystent",
+        systemImage: session.unread
+          ? "bubble.left.fill" : session.watching ? "waveform.circle" : "bubble.left"
+      )
+      .font(face(13, .medium)).foregroundStyle(Color.actionTint)
+    }.buttonStyle(.plain).fixedSize().keyboardShortcut("j", modifiers: [.command, .shift])
+      .help(session.watching ? "Automatyczne analizy włączone" : "Analizy skanów i rozmowa")
+    if session.watching || session.busy {
+      Button {
+        session.stop()
+      } label: {
+        Image(systemName: "stop.circle").foregroundStyle(Color.actionTint)
+      }.buttonStyle(.plain).help("Zatrzymaj asystenta").accessibilityLabel("Zatrzymaj asystenta")
+    }
+  }
+}
+
+private struct AdvisorMenu: View {
+  @ObservedObject var session: AdvisorSession
+  let open: () -> Void
+  var body: some View {
+    Button(session.unread ? "Analizy skanów · nowy wynik" : "Analizy skanów", action: open)
+    if session.watching {
+      Button("Zatrzymaj automatyczne analizy") { session.pauseWatching() }
     }
   }
 }

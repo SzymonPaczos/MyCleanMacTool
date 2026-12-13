@@ -4,15 +4,23 @@
 
 ## Asystent skanu
 
-Po skanie wybierz **Asystent** w prawym górnym rogu lub ⇧⌘J. Przykładowe pytanie można poprawić przed wysłaniem. **Podejrzyj treść** pokazuje tekst przygotowany przez aplikację. Jeśli pomiar lub rozmowa zmienią się w trakcie podglądu, odśwież go przed wysłaniem. **Wyślij** (⌘↩) w głównym panelu używa aktualnych danych.
+Otwórz **Asystent** w prawym górnym rogu (⇧⌘J) albo **Analizy skanów** z menu aplikacji na pasku macOS. Domyślna zakładka **Analizy** pokazuje ostatnie oceny od najnowszej. Rozwiń **Raport ze skanu**, aby porównać wniosek modelu z liczbami z tego samego pomiaru. Przycisk **Pokaż starsze analizy** wczytuje kolejną stronę. [Mapa siedmiu ścieżek](analizy-przejscia.md) porównuje dostęp do wyników w dwóch wydaniach.
 
-### Co dostaje model
+### Stała analiza przez Codex
 
-- **Jedno pytanie.** Instrukcję, pytanie, podsumowanie i, jeśli jest dostępna, poprzednią wymianę zdań w skrócie. [Raport](../Sources/MyCleanMacTool/AdvisorReport.swift) zawiera zajętość, szacunek, do trzech znanych kategorii, porównanie dostępnych skanów i ograniczenia pomiaru. Nie pobiera nazw projektów, ścieżek, treści plików ani surowych komunikatów. Samo pytanie może zawierać prywatne informacje. Sprawdź je przed wysłaniem.
-- **Obserwuj skany.** Domyślnie wyłączone. Po osobnym potwierdzeniu przez maksymalnie 30 minut kolejne udane pomiary folderów mogą uruchomić do trzech analiz. Każda zawiera stałe pytanie o zmianę i bieżące podsumowanie bez rozmowy. Sam odczyt wolumenu, ponowne otwarcie okna, błąd lub przerwanie skanu nie inicjują wysyłki. Skan zakończony podczas odpowiedzi jest pomijany. Obserwacja nie zmienia częstotliwości pomiarów.
+1. Wybierz **Analizuj każdy skan…** (⇧⌘A). Sprawdź zasady wysyłania i potwierdź przyciskiem **Włącz analizy** (⌘↩). Esc anuluje. Na nowej instalacji funkcja jest wyłączona.
+2. Jeśli ostatni dostępny skan nie ma jeszcze wpisu w archiwum, aplikacja od razu zleci jego ocenę. Każdy kolejny udany skan folderów, ręczny lub automatyczny, uruchamia analizę. Dotyczy to również wyników częściowych z wyraźnym oznaczeniem braków. Sam minutowy odczyt wolumenu, nieudany skan i anulowanie nie uruchamiają analizy.
+3. [Monitor](../Sources/MyCleanMacTool/Monitor.swift) od razu zapisuje zestawienie z czasem zakończenia skanu. Gdy Codex jeszcze odpowiada, kolejne raporty czekają w kolejce. Po błędzie można użyć **Ponów analizę** dla bieżącego zakresu. Następne skany nadal trafiają do oceny.
+4. Zamknięcie okna pozostawia działający proces na pasku menu. Zakończenie aplikacji przerywa pomiary. Po ponownym uruchomieniu program odtwarza zgodę dla tego samego zakresu i wznawia kolejkę. Przerwane zapytanie może ponownie zużyć limit konta. Gotowych ocen nie wysyła ponownie.
+5. **Zatrzymaj analizy** w panelu lub **Zatrzymaj automatyczne analizy** w menu macOS wyłącza wysyłanie, zatrzymuje oczekujące zadania i zachowuje oceny. Wstrzymanie samego monitoringu zatrzymuje cykliczne pomiary. Skan ręczny nadal podlega analizie. Zmiana folderów, dostępów lub dysku wymaga ponownego włączenia. Starsze oceny pozostają do wglądu z oznaczeniem innego zakresu.
+
+### Dane i historia
+
+- **Analizy.** [Stałe pytanie](../Sources/MyCleanMacTool/AdvisorPrompt.swift) i [podsumowanie](../Sources/MyCleanMacTool/AdvisorReport.swift) zawierają zajętość dysku, szacunek, do trzech znanych kategorii, porównanie dostępnych skanów i ograniczenia pomiaru. Aplikacja pomija nazwy projektów, ścieżki, treści plików, dokładny czas, surowe błędy i rozmowę. Każde pytanie zużywa limit konta. Nie ma limitu liczby analiz ani czasu trwania sesji po stronie aplikacji.
+- **Rozmowa.** W tej zakładce możesz zadać własne pytanie. **Podejrzyj treść** pokazuje tekst przygotowany do wysyłki, w tym skróconą poprzednią wymianę zdań, jeśli była. Sprawdź, czy w pytaniu nie ma prywatnych danych. **Wyślij** (⌘↩) korzysta z aktualnego pomiaru. Aplikacja przechowuje do 12 wymian w pamięci okna. **Wyczyść rozmowę** usuwa ten kontekst.
 - **Kopiuj raport dla innego agenta.** Do systemowego schowka trafia samo zestawienie. Użytkownik wybiera, gdzie je wkleić. Działa również bez zainstalowanego klienta.
 
-Zamknięcie panelu pozostawia aktywną obserwację. Jej stan, liczba pozostałych analiz i przycisk zatrzymania są na górnym pasku. Obserwację kończą m.in. zatrzymanie monitoringu, zmiana folderów lub dostępów, błąd klienta, wyczyszczenie historii pomiarów i zamknięcie okna głównego. Przerwanie nie cofa wysłanych danych. Aplikacja trzyma do 12 odpowiedzi w pamięci okna. **Wyczyść rozmowę** usuwa lokalny kontekst po zakończeniu obserwacji. Zasady przechowywania danych przez dostawcę są odrębne.
+[Historia SQLite](../Sources/MyCleanMacTool/Storage.swift) zachowuje zestawienia automatyczne, chwile skanów, skrót zakresu, odpowiedzi i informacje o błędach do ręcznego wyczyszczenia. To oddzielne wpisy od szczegółowych pomiarów folderów, które wygasają po ośmiu dniach. **Wyczyść analizy…** usuwa archiwum ocen i wyłącza ich generowanie. Wyczyszczenie całej historii pomiarów w ustawieniach usuwa także analizy i bieżącą rozmowę. Zatrzymanie lub lokalne czyszczenie nie cofa wcześniejszej wysyłki. Zasady przechowywania danych przez dostawcę są odrębne.
 
 ### Połączenie i uprawnienia
 
@@ -24,7 +32,7 @@ Proces dostaje tekst przez standardowe wejście w pustym katalogu, z wyłączon�
 
 ### Kolejni dostawcy
 
-[Zgłoszenie #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) obejmuje wymienny sposób wysyłania pytań. Następny krok to wybór agenta lokalnego lub usługi, oddzielna zgoda dla każdego miejsca docelowego i test przerwania podczas zmiany dostawcy. Pełne sterowanie oraz historia wykonanych kroków pozostają do zaprojektowania. Poniższe notatki są odrębnym, dobrowolnym eksperymentem.
+[Zgłoszenie #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) obejmuje wymienny sposób wysyłania pytań. Następny krok to [porównanie małych modeli lokalnych](ocena-modeli.md) na siedmiu syntetycznych raportach. Przed zmianą dostawcy potrzebne będą osobny wybór, odrębna zgoda i test przerwania trwającej analizy. Pełne sterowanie oraz historia wykonanych kroków pozostają do zaprojektowania. Poniższe notatki są odrębnym, dobrowolnym eksperymentem.
 
 ## Prototyp wspólnych notatek
 

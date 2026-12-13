@@ -15,13 +15,17 @@ struct AdvisorReport: Equatable {
     "Pamięć podręczna Next.js", "Pliki kompilacji Xcode",
   ]
 
-  @MainActor init(model: Monitor) {
+  @MainActor init(model: Monitor, completedOnly: Bool = false) {
     var lines = ["Auto Care analizuje zajętość dysku. Skan nie usuwa plików."]
-    if model.running == .watch {
+    if !completedOnly && model.running == .watch {
       lines.append(model.stoppingScan ? "Trwa zatrzymywanie skanu." : "Trwa skan folderów.")
     }
-    if model.recoveryError != nil { lines.append("Ostatnia próba skanu nie dała nowego wyniku.") }
-    if model.lastError != nil { lines.append("Błąd pomiaru dysku. Dane mogą być nieaktualne.") }
+    if !completedOnly && model.recoveryError != nil {
+      lines.append("Ostatnia próba skanu nie dała nowego wyniku.")
+    }
+    if !completedOnly && model.lastError != nil {
+      lines.append("Błąd pomiaru dysku. Dane mogą być nieaktualne.")
+    }
 
     let scope = model.access.scope
     let scan = model.snapshots.last.flatMap { snapshot -> Snapshot? in
@@ -31,7 +35,9 @@ struct AdvisorReport: Equatable {
       else { return nil }
       return snapshot
     }
-    if let disk = model.live ?? scan?.sample, disk.total > 0, (0...disk.total).contains(disk.free) {
+    if let disk = (completedOnly ? scan?.sample : model.live ?? scan?.sample), disk.total > 0,
+      (0...disk.total).contains(disk.free)
+    {
       lines.append(
         "Ostatni pomiar dysku · wolne \(bytes(disk.free)) z \(bytes(disk.total)), zajęte \(decimal(disk.percent))%."
       )
@@ -58,7 +64,7 @@ struct AdvisorReport: Equatable {
     }
 
     completedScan = scan.sample.time
-    let previous = model.running == .watch || model.recoveryError != nil
+    let previous = !completedOnly && (model.running == .watch || model.recoveryError != nil)
     let label = previous ? "Poprzedni skan" : "Ostatni skan"
     let coverage = estimate.partial ? " częściowy" : ""
     summary = "\(label)\(coverage) · ok. \(bytes(estimate.bytes)) do odzyskania"

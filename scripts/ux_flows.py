@@ -119,15 +119,22 @@ def section(product, costs):
     ))
 
 
-def options(startup, places):
-    if startup and places:
+def options(startup, places, advisor=False):
+    if sum((startup, places, advisor)) > 1:
         raise ValueError("Wybierz jedną mapę UX")
+    if advisor:
+        return "analizy-przejscia", " --advisor"
     if places:
         return "miejsca-przejscia", " --places"
     return ("autostart-przejscia", " --startup") if startup else ("przejscia", "")
 
 
-def introduction(data, startup, places):
+def introduction(data, startup, places, advisor=False):
+    if advisor:
+        return [
+            "# Od skanu do zapisanej oceny", "",
+            "[Zakres danych i zgoda](agenci.md#asystent-skanu)", "", data["method"], "",
+        ]
     if places:
         return [
             "# Klasyczny pasek i Miejsca · MyCleanMacTool 0.10.0", "",
@@ -159,18 +166,18 @@ def introduction(data, startup, places):
     ]
 
 
-def render(data, startup=False, places=False):
+def render(data, startup=False, places=False, advisor=False):
     scenarios = data["scenarios"]
     products = [(product, graph(product, scenarios)) for product in data["products"]]
     if not products or not scenarios:
         raise ValueError("Brak produktów lub scenariuszy")
-    lines = introduction(data, startup, places)
+    lines = introduction(data, startup, places, advisor)
     rows = ([label, *(path_cell(p["paths"], key, costs) for p, costs in products)]
             for key, label in scenarios.items())
     lines.extend(table(["Scenariusz", *(p["name"] for p, _ in products)], rows))
     for product, costs in products:
         lines.extend(section(product, costs))
-    stem, flag = options(startup, places)
+    stem, flag = options(startup, places, advisor)
     source = stem + ".json"
     command = "python3 -B scripts/ux_flows.py" + flag
     lines.extend((
@@ -184,11 +191,11 @@ def render(data, startup=False, places=False):
     return "\n".join(lines)
 
 
-def generate(directory, check, startup=False, places=False):
-    stem, flag = options(startup, places)
+def generate(directory, check, startup=False, places=False, advisor=False):
+    stem, flag = options(startup, places, advisor)
     source = directory / (stem + ".json")
     target = directory / (stem + ".md")
-    content = render(json.loads(source.read_text(encoding="utf-8")), startup=startup, places=places)
+    content = render(json.loads(source.read_text(encoding="utf-8")), startup=startup, places=places, advisor=advisor)
     if check:
         if not target.is_file() or target.read_bytes() != content.encode("utf-8"):
             raise ValueError(f"Odśwież docs/{target.name} poleceniem python3 -B scripts/ux_flows.py{flag}")
@@ -201,9 +208,10 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--places", action="store_true", help="Porównaj układy paska bocznego")
     modes.add_argument("--startup", action="store_true", help="Wybierz osobną mapę Autostartu")
+    modes.add_argument("--advisor", action="store_true", help="Porównaj analizę skanów")
     parser.add_argument("--check", action="store_true", help="Sprawdź zgodność bez zapisu")
     try:
         args = parser.parse_args()
-        generate(DOCS, args.check, startup=args.startup, places=args.places)
+        generate(DOCS, args.check, startup=args.startup, places=args.places, advisor=args.advisor)
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         sys.exit(f"Błąd grafu UX: {error}")

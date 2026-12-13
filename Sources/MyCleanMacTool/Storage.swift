@@ -158,20 +158,25 @@ final class History {
     guard sqlite3_step(stmt) == SQLITE_DONE else { throw failure }
   }
   func load<T: Decodable>(_ type: T.Type, kind: String, since: Double, limit: Int) throws -> [T] {
+    try records(type, sql: "SELECT data FROM records WHERE kind=? AND t>=? ORDER BY t DESC LIMIT ?")
+    {
+      sqlite3_bind_text($0, 1, kind, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+      sqlite3_bind_double($0, 2, since)
+      sqlite3_bind_int64($0, 3, Int64(limit))
+    }.reversed()
+  }
+
+  private func records<T: Decodable>(
+    _ type: T.Type, sql: String, bind: (OpaquePointer?) -> Void = { _ in }
+  ) throws -> [T] {
     var stmt: OpaquePointer?
     defer { sqlite3_finalize(stmt) }
-    guard
-      sqlite3_prepare_v2(
-        db, "SELECT data FROM records WHERE kind=? AND t>=? ORDER BY t DESC LIMIT ?", -1, &stmt, nil
-      ) == SQLITE_OK
-    else { throw failure }
-    sqlite3_bind_text(stmt, 1, kind, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-    sqlite3_bind_double(stmt, 2, since)
-    sqlite3_bind_int64(stmt, 3, Int64(limit))
+    guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { throw failure }
+    bind(stmt)
     var rows = [T]()
     while true {
       let code = sqlite3_step(stmt)
-      if code == SQLITE_DONE { return rows.reversed() }
+      if code == SQLITE_DONE { return rows }
       guard code == SQLITE_ROW, let bytes = sqlite3_column_blob(stmt, 0) else { throw failure }
       rows.append(
         try JSONDecoder().decode(
@@ -180,8 +185,79 @@ final class History {
   }
   func prune() throws {
     try run(
-      "DELETE FROM records WHERE t < strftime('%s','now','-90 days') OR (kind='folders' AND t < strftime('%s','now','-8 days'))"
+      """
+      DELETE FROM records WHERE (kind NOT IN ('advisor','advisorConsent') AND t < strftime('%s','now','-90 days'))
+        OR (kind='folders' AND t < strftime('%s','now','-8 days'))
+      """
     )
   }
   func clear() throws { try run("DELETE FROM records") }
+}
+
+extension History {
+  func saveAnalysis(_ record: AdvisorAnalysis) throws {
+    guard AdvisorAnalysis.validScope(record.scope), record.time.isFinite,
+      record.answer == nil || record.failure == nil
+    else {
+      throw Problem("Nieprawidłowy zapis analizy skanu.")
+    }
+    try save(record, kind: "advisor", time: record.time)
+  }
+
+  func analyses(before: Double? = nil, limit: Int = 50) throws -> [AdvisorAnalysis] {
+    guard limit > 0 else { return [] }
+    return try records(
+      AdvisorAnalysis.self,
+      sql: "SELECT data FROM records WHERE kind='advisor' AND t<? ORDER BY t DESC LIMIT ?"
+    ) {
+      sqlite3_bind_double($0, 1, before ?? .infinity)
+      sqlite3_bind_int64($0, 2, Int64(limit))
+    }
+  }
+
+  func hasAnalysis(at time: Double) throws -> Bool {
+    var stmt: OpaquePointer?
+    defer { sqlite3_finalize(stmt) }
+    let sql = "SELECT 1 FROM records WHERE kind='advisor' AND t=?"
+    guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { throw failure }
+    sqlite3_bind_double(stmt, 1, time)
+    switch sqlite3_step(stmt) {
+    case SQLITE_ROW: return true
+    case SQLITE_DONE: return false
+    default: throw failure
+    }
+  }
+
+  func pendingAnalyses() throws -> [AdvisorAnalysis] {
+    // Keep restarts proportional to the queue, even after years of archived answers.
+    // CAST explicitly since the records table stores UTF-8 JSON as BLOB.
+    let pending = """
+      kind='advisor' AND json_extract(CAST(data AS TEXT),'$.answer') IS NULL
+        AND json_extract(CAST(data AS TEXT),'$.failure') IS NULL
+      """
+    try run("CREATE INDEX IF NOT EXISTS advisor_queue ON records(t) WHERE \(pending)")
+    return try records(
+      AdvisorAnalysis.self,
+      sql: "SELECT data FROM records INDEXED BY advisor_queue WHERE \(pending) ORDER BY t ASC")
+  }
+
+  func setAnalysisConsent(_ digest: String?) throws {
+    guard let digest else {
+      try run("DELETE FROM records WHERE kind='advisorConsent'")
+      return
+    }
+    guard AdvisorAnalysis.validScope(digest) else { throw Problem("Nieprawidłowy zakres zgody.") }
+    try save(digest, kind: "advisorConsent", time: 0)
+  }
+
+  func analysisConsent() throws -> String? {
+    let rows = try records(
+      String.self, sql: "SELECT data FROM records WHERE kind='advisorConsent' AND t=0")
+    guard let digest = rows.first, AdvisorAnalysis.validScope(digest) else { return nil }
+    return digest
+  }
+
+  func clearAnalyses() throws {
+    try run("DELETE FROM records WHERE kind IN ('advisor','advisorConsent')")
+  }
 }

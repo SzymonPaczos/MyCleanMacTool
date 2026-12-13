@@ -201,7 +201,7 @@ struct Preferences: View {
             Button("Anuluj", role: .cancel) {}
           } message: {
             Text(
-              "Usuniesz lokalne pomiary i rozmowę z asystentem. Obserwacja skanów przez asystenta się zakończy. Pliki pozostaną bez zmian."
+              "Usuniesz lokalne pomiary, zapisane analizy oraz rozmowę z asystentem. Automatyczne analizy zostaną wyłączone. Pliki pozostaną bez zmian."
             )
           }
       }

@@ -155,6 +155,17 @@ class UXFlowsTest(unittest.TestCase):
         self.assertIn("--places --check", text)
         self.assertEqual(text.count("```mermaid"), 2)
 
+    def test_analysis_survives_restart_and_serializes_new_measurements(self):
+        ux_flows.generate(ux_flows.DOCS, check=True, advisor=True)
+        data = json.loads((ux_flows.DOCS / "analizy-przejscia.json").read_text(encoding="utf-8"))
+        old, current = data["products"]
+        self.assertIsNone(old["paths"]["busy"])
+        costs = ux_flows.graph(current, data["scenarios"])
+        for name, count in {"enable": 3, "decline": 3, "background": 0, "busy": 0,
+                            "reopen": 1, "stop": 1, "retry": 1}.items():
+            cell = ux_flows.path_cell(current["paths"], name, costs)
+            self.assertTrue(cell.startswith(f"**{count}**"))
+
     def test_split_maps_show_each_edge_once_and_keep_shared_destinations(self):
         self.product.update(choices=["B"], zones={"Start": ["A"], "Wynik": ["B", "C"]},
                             splitByZone=True)

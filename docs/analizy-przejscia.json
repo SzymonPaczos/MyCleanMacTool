@@ -1,0 +1,28 @@
+{
+  "method": "Model z kodu SwiftUI i testów sesji. Liczymy polecenia w aplikacji (1) i przejścia automatyczne (0). W obu wersjach zakładamy dostępnego Codexa i działający monitoring folderów. Brak funkcji oznaczamy kreską. Nie mierzymy czasu ani zrozumienia treści.",
+  "scenarios": {
+    "enable": "Główne okno → zgoda na kolejne analizy",
+    "decline": "Główne okno → rezygnacja przed wysyłką",
+    "background": "Nowy skan w czasie obserwacji → gotowa ocena",
+    "busy": "Skan podczas innej oceny → gotowa ocena tego skanu",
+    "reopen": "Po restarcie → poprzednia ocena w panelu",
+    "stop": "Główne okno → zatrzymanie",
+    "retry": "Błąd w panelu → ponowna ocena"
+  },
+  "products": [
+    {
+      "name": "0.11.0",
+      "source": "Wersja [z obserwacją czasową](https://github.com/SzymonPaczos/MyCleanMacTool/tree/20c1dd5) wymagała otwartego okna. Czwarty skan lub upływ 30 minut wymagał kolejnego włączenia. Skan podczas odpowiedzi był pomijany.",
+      "nodes": {"A":"Okno","B":"Asystent","C":"Pytanie o zgodę","D":"Obserwacja","E":"Skan","F":"Ocena w pamięci","G":"Wyłączona"},
+      "edges": [["A","B",1,"Asystent"],["B","C",1,"Obserwuj skany"],["C","D",1,"Włącz na 30 minut"],["C","B",1,"Anuluj"],["D","E",0,"Pomiar"],["E","F",0,"Odpowiedź"],["D","G",1,"Zatrzymaj"]],
+      "paths": {"enable":["A","B","C","D"],"decline":["A","B","C","B"],"background":["E","F"],"busy":null,"reopen":null,"stop":["D","G"],"retry":null}
+    },
+    {
+      "name": "0.12.0",
+      "source": "Po pierwszej zgodzie [monitor](../Sources/MyCleanMacTool/Monitor.swift) przekazuje każdy udany skan. [Sesja](../Sources/MyCleanMacTool/AdvisorSession.swift) zachowuje kolejność i pilnuje zakresu. W [panelu](../Sources/MyCleanMacTool/AdvisorPanel.swift) najnowsza analiza otwiera listę. Dostępy, brak odczytu i przerwanie skanu opisuje [mapa skanowania](przejscia.md). Próba z użytkownikiem powinna sprawdzić, czy potrafi znaleźć starszy raport i zatrzymać wysyłkę bez kasowania ocen.",
+      "nodes": {"A":"Okno","B":"Analizy","C":"Pytanie o zgodę","D":"Stałe analizy","E":"Skan","F":"Ocena w historii","G":"Wyłączone","H":"Skan podczas analizy","I":"Kolejka","J":"Po restarcie","K":"Błąd","L":"Ponowienie"},
+      "edges": [["A","B",1,"Asystent"],["B","C",1,"Analizuj każdy skan"],["C","D",1,"Włącz analizy"],["C","B",1,"Anuluj"],["D","E",0,"Pomiar"],["E","F",0,"Odpowiedź"],["H","I",0,"Zapisz w kolejce"],["I","F",0,"Analiza po poprzedniej"],["D","G",1,"Zatrzymaj"],["J","B",1,"Asystent"],["E","K",0,"Brak odpowiedzi"],["K","L",1,"Ponów analizę"],["L","F",0,"Odpowiedź"]],
+      "paths": {"enable":["A","B","C","D"],"decline":["A","B","C","B"],"background":["E","F"],"busy":["H","I","F"],"reopen":["J","B"],"stop":["D","G"],"retry":["K","L","F"]}
+    }
+  ]
+}

@@ -83,6 +83,8 @@ struct WatchFailures {
 
 @MainActor
 final class Monitor: ObservableObject {
+  let advisor: AdvisorSession
+  @Published var showAdvisor = false
   @Published var configured = false
   @Published var recording = false
   @Published var live: Sample?
@@ -121,7 +123,9 @@ final class Monitor: ObservableObject {
   static let home = FileManager.default.homeDirectoryForCurrentUser.path
 
   // Isolated state for tests. No timer, automatic startup scan or user database.
-  init(previewPreferences: UserDefaults, home: String) {
+  init(previewPreferences: UserDefaults, home: String, advisor: AdvisorSession? = nil) {
+    self.advisor =
+      advisor ?? AdvisorSession(send: { _ in throw AdvisorClient.Failure.missing("Codex") })
     isPreview = true
     prefs = previewPreferences
     failures = WatchFailures(prefs: prefs)
@@ -130,6 +134,7 @@ final class Monitor: ObservableObject {
   }
 
   init() {
+    advisor = AdvisorSession()
     isPreview = false
     prefs = Self.isQA ? UserDefaults(suiteName: "local.myclean.preview")! : .standard
     failures = WatchFailures(prefs: prefs)
@@ -162,6 +167,7 @@ final class Monitor: ObservableObject {
       snapshots.removeAll { $0.reports.contains { $0.scopeKey != key } }
     } catch { storageError = error.localizedDescription }
     if configured { tick() }
+    advisor.restore(self, store: db)
     timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
       Task { @MainActor in
         guard let self, self.recording else { return }
@@ -202,6 +208,7 @@ final class Monitor: ObservableObject {
   func tick() {
     do {
       let sample = try Sample.measure()
+      if let live, live.disk != sample.disk { advisor.scopeChanged() }
       live = sample
       lastError = nil
       if recording {
@@ -255,6 +262,7 @@ final class Monitor: ObservableObject {
   }
 
   func scopeChanged() {
+    advisor.scopeChanged()
     clearCloudIfNeeded()
     if running == .watch { cancel() }
     recoveryError = recoveryScanning ? Self.changedScope : nil
@@ -352,6 +360,7 @@ final class Monitor: ObservableObject {
     }
     worker = task
     Task {
+      var completed = false
       defer {
         scanID = nil
         display?.cancel()
@@ -362,6 +371,7 @@ final class Monitor: ObservableObject {
         running = nil
         progress = ""
         worker = nil
+        if completed { advisor.scanned(self) }
       }
       do {
         let (reports, plan) = try await task.value
@@ -376,6 +386,7 @@ final class Monitor: ObservableObject {
           if cloudReport != nil { clearCloudIfNeeded() }
           failures.update(reports, paths: paths, prefs: prefs)
           guard scope?.key == access.scope.key else {
+            advisor.scopeChanged()
             snapshots.removeAll()
             recoveryError = "Utracono dostęp do części folderów. Sprawdź Dostępy i ponów skan."
             return
@@ -398,6 +409,7 @@ final class Monitor: ObservableObject {
           access.updateEvidence(reports)
           snapshots.append(snap)
           snapshots = Array(snapshots.suffix(200))
+          completed = measured
         case .cloud:
           guard access.scope.enabled.contains(.icloud) else {
             clearCloudIfNeeded()
@@ -438,6 +450,8 @@ final class Monitor: ObservableObject {
   func clear() {
     do {
       try db?.clear()
+      advisor.clearChat()
+      advisor.clearAnalyses()
       historyGeneration += 1
       recoveryError = nil
       snapshots.removeAll()

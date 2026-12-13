@@ -2,7 +2,7 @@
 
 **Ile miejsca można odzyskać na Macu?** MyCleanMacTool pokazuje, ile zajmują pamięci podręczne i pliki kompilacji. Osobny wykres pomaga sprawdzić, co zmieniło się od ostatniej instalacji zależności lub kompilacji projektu.
 
-**0.11.0 · Build 14 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Skan działa lokalnie. Podsumowanie można udostępnić asystentowi. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
+**0.12.0 · Build 15 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Skan działa lokalnie. Podsumowanie można udostępnić asystentowi. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
 
 [Stan prac](docs/tematy.md) · [Wyniki CI](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) · [Scenariusze testowe](docs/plan.md) · [Zgłoszenia na GitHubie](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
@@ -40,7 +40,9 @@ Podczas pracy aplikacji pomiar wolumenu odbywa się co minutę, a skan folderów
 
 ## Analiza skanu i pierwsze porządki
 
-**Asystent** w prawym górnym rogu (⇧⌘J) pozwala zapytać o wynik przez Codex CLI zalogowany do ChatGPT. Wybierz **Podejrzyj treść** przed wysłaniem albo skopiuj samo zestawienie dla własnego agenta. **Obserwuj skany** po osobnym potwierdzeniu przekazuje do trzech podsumowań w ciągu 30 minut. [Zakres danych, zatrzymywanie i wymagania](docs/agenci.md#asystent-skanu)
+**Asystent → Analizy** (⇧⌘J) pokazuje zapisane oceny. Wybierz **Analizuj każdy skan…** i potwierdź, aby Codex CLI zalogowany do ChatGPT analizował ostatni dostępny wynik oraz każdy kolejny skan folderów. Analiza działa w tle także po zamknięciu okna. Po ponownym uruchomieniu aplikacja wznawia pracę w tym samym zakresie. Każda ocena zużywa limit konta. Możesz zatrzymać analizy, zachowując wyniki. [Zakres danych i sterowanie](docs/agenci.md#asystent-skanu)
+
+W **Rozmowie** możesz zadać pojedyncze pytanie i podejrzeć jego treść. Działa też ręczne kopiowanie raportu dla innego agenta. [Plan porównania małych modeli lokalnych](docs/ocena-modeli.md) obejmuje siedem fikcyjnych przypadków.
 
 W **Auto Care → Pliki kompilacji Swift** kliknij **Sprawdź przed porządkami** przy lokalnym katalogu `.build`. Zobaczysz powody, dla których warto go zachować. Ręcznie dodany plik może wyglądać jak produkt kompilacji. Sprawdzenie działa bez AI. Przenoszenie do Kosza pozostaje wyłączone. [Próba pomiaru i przywracania](docs/proba-pomiaru.md) korzysta z oddzielnych danych testowych.
 
@@ -67,7 +69,7 @@ W **Autostarcie** naciśnij **⌘F** i wyszukaj program lub identyfikator. Zobac
 - **Zakres automatyczny.** Skan obejmuje także ukryte projekty. Domyślnie pomija Biurko, Dokumenty, Pobrane, Obrazy, Muzykę, Filmy, Kosz i Bibliotekę. Oddzielnie można włączyć m.in. Docker Desktop, dane Xcode, pamięć podręczną i dzienniki. Ręczne otwarcie folderu w eksploratorze lub archiwum może wywołać systemowe pytanie o dostęp.
 - **Sprawdzanie dostępu.** Przewodnik obejmuje 14 zakresów. Udany test potwierdza odczyt konkretnego folderu w chwili próby. Podfoldery mogą mieć inne ograniczenia. Po odmowie lub zniknięciu katalogu automatyczne próby odczytu tego zakresu zostają wstrzymane. Po zmianie podpisu aplikacji trzeba ponownie potwierdzić włączone zakresy.
 - **Zdjęcia.** Dostęp PhotoKit jest niezależny od folderu Obrazy. Liczenie widocznych zdjęć jest opcjonalne. Monitoring pomija pakiety `.photoslibrary`.
-- **Historia.** Lokalna baza `~/Library/Application Support/MyCleanMacTool/measurements.sqlite` przechowuje pomiary dysku przez 90 dni i skany folderów przez 8 dni. Zapis obejmuje ścieżki do 100 największych pozycji na folder, do 30 na kategorię narzędzi oraz przykłady błędów. Historię można wyczyścić w ustawieniach.
+- **Historia.** Lokalna baza `~/Library/Application Support/MyCleanMacTool/measurements.sqlite` przechowuje pomiary dysku przez 90 dni i skany folderów przez 8 dni. Zapis obejmuje ścieżki do 100 największych pozycji na folder, do 30 na kategorię narzędzi oraz przykłady błędów. Opcjonalne zestawienia i oceny pozostają w tej samej bazie do wyczyszczenia ich w panelu asystenta lub usunięcia całej historii w ustawieniach.
 - **Archiwum zewnętrzne.** Aplikacja proponuje grupowanie według rozszerzeń, do 100 000 pozycji na plan. Eksport JSON zachowuje także odznaczone pozycje i przyczyny pominięcia. Zawiera nazwy i ścieżki plików. Zapisz go poza źródłem na wolumenie domowym.
 
 ## Architektura
