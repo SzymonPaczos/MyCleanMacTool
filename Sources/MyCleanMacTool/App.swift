@@ -267,6 +267,8 @@ struct Shell: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
   @State private var selection: CareSelection?
+  @StateObject private var advisor = AdvisorSession()
+  @State private var showAdvisor = false
   var body: some View {
     Group {
       if !m.configured || setup {
@@ -309,6 +311,20 @@ struct Shell: View {
       if !m.isPreview && driveFixtures == nil { drives.start() }
       if let report = m.explorer { workspace.remember(report) }
     }
+    .sheet(isPresented: $showAdvisor) {
+      AdvisorPanel(session: advisor) { target in
+        selection = nil
+        navigate(target)
+      }.environmentObject(m)
+    }
+    .onChange(of: m.snapshots.last?.sample.time) { _, time in
+      guard advisor.watching, time != nil, m.recoveryError == nil else { return }
+      advisor.scanned(m)
+    }
+    .onChange(of: m.recording) { _, value in if !value { advisor.pauseWatching() } }
+    .onChange(of: AdvisorScope(m)) { _, _ in advisor.clear() }
+    .onChange(of: setup) { _, value in if value { advisor.clear() } }
+    .onDisappear { advisor.clear() }
     .onReceive(m.$explorer) { report in
       guard let report else { return }
       workspace.remember(report)
@@ -534,6 +550,23 @@ struct Shell: View {
           systemImage: m.recording ? "waveform.path.ecg" : "pause.circle"
         )
         .font(face(12)).foregroundStyle(CarePalette.secondary)
+      }
+      Divider().frame(height: 17)
+      Button {
+        showAdvisor = true
+      } label: {
+        Label(
+          advisor.watching ? "Obserwacja (\(advisor.remaining))" : "Asystent",
+          systemImage: advisor.unread ? "bubble.left.fill" : "bubble.left"
+        )
+        .font(face(13, .medium)).foregroundStyle(Color.actionTint)
+      }.buttonStyle(.plain).fixedSize().keyboardShortcut("j", modifiers: [.command, .shift])
+      if advisor.watching || advisor.busy {
+        Button {
+          advisor.stop()
+        } label: {
+          Image(systemName: "stop.circle").foregroundStyle(Color.actionTint)
+        }.buttonStyle(.plain).help("Zatrzymaj asystenta").accessibilityLabel("Zatrzymaj asystenta")
       }
     }.padding(.leading, sidebarHidden ? 94 : 22).padding(.trailing, 28).frame(height: 52)
   }

@@ -26,6 +26,8 @@ struct AutoCareDetails {
 }
 
 struct AutoCareInspector: View {
+  @EnvironmentObject private var model: Monitor
+  @State private var review: AutoCareDetails.Row?
   let groups: [RecoveryGroup]
   let category: String?
   let partial: Bool
@@ -89,6 +91,12 @@ struct AutoCareInspector: View {
                 Text(short(row.entry.path)).font(face(13))
                   .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                   .help(row.entry.path)
+                if row.category == RecoveryIndex.swiftTitle,
+                  SwiftProductReview.canInspect(row.entry.path, scope: model.access.scope)
+                {
+                  Button("Sprawdź przed porządkami") { review = row }
+                    .buttonStyle(.link).font(face(12)).padding(.top, 3)
+                }
               }
               Spacer(minLength: 0)
               Text(bytes(row.entry.bytes)).font(face(13, .medium)).monospacedDigit().fixedSize()
@@ -110,9 +118,65 @@ struct AutoCareInspector: View {
     }
     .foregroundStyle(CarePalette.ink).padding(.horizontal, 24).padding(.vertical, 22)
     .background(Color.adaptive(0xFFFFFF, 0x080508))
+    .sheet(item: $review) { row in
+      SwiftReviewPanel(path: row.entry.path, scope: model.access.scope)
+    }
     .onAppear {
       closeFocused = true
       closeSpoken = true
     }
+  }
+}
+
+private struct SwiftReviewPanel: View {
+  let path: String
+  let scope: AccessScope
+  @Environment(\.dismiss) private var dismiss
+  @State private var review: SwiftProductReview?
+  @State private var problem: String?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Pliki kompilacji Swift").font(face(19, .semibold))
+      Text(verbatim: short(path)).font(face(13)).foregroundStyle(Color.sub)
+        .lineLimit(3).truncationMode(.middle).textSelection(.enabled)
+      Divider()
+      if let review {
+        Label(review.summary, systemImage: "lock").font(face(15, .semibold))
+        ForEach(review.details, id: \.self) {
+          Text($0).fixedSize(horizontal: false, vertical: true)
+        }
+      } else if let problem {
+        Text(problem)
+      } else {
+        HStack {
+          ProgressView().controlSize(.small)
+          Text("Sprawdzam zawartość folderu…")
+        }
+      }
+      HStack {
+        Text("Tylko odczyt").foregroundStyle(Color.good).font(face(12))
+        Spacer()
+        Button(problem == nil && review == nil ? "Anuluj" : "Zamknij") { dismiss() }
+          .keyboardShortcut(.cancelAction)
+      }
+    }.padding(24).frame(width: 455).background(Color.canvas)
+      .task(id: scope.key) {
+        review = nil
+        problem = nil
+        let worker = Task.detached(priority: .userInitiated) { [path, scope] in
+          try SwiftProductReview.inspect(path, scope: scope)
+        }
+        do {
+          let result = try await withTaskCancellationHandler {
+            try await worker.value
+          } onCancel: {
+            worker.cancel()
+          }
+          if !Task.isCancelled { review = result }
+        } catch {
+          if !Task.isCancelled { problem = error.localizedDescription }
+        }
+      }
   }
 }

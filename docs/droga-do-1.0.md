@@ -30,7 +30,7 @@
 | Każdy dysk zewnętrzny | Wybór folderu, analiza, podgląd układu, grupowanie powiązanych plików i eksport planu | Bez przenoszenia oryginałów. Po odłączeniu wynik historyczny z datą. |
 | Dostępy i Ustawienia | Zakres, odmowy i ponowna próba, częstotliwość, wybór źródeł, oddzielne zarządzanie historią | Wybór miejsca nie zmienia zgód. Usunięcie historii pomiarów nie może zniszczyć informacji potrzebnych do przywrócenia. |
 
-**Zakres konieczny.** Warunkiem 1.0 są Auto Care, lokalny bilans, ochrona danych i czytelna obsługa dostępów. W pozostałych funkcjach sprawdzamy brak regresji. Rozbudowa iCloud, archiwum i asystenta ma niezależne terminy. W scenariuszu bez opcjonalnego pytania nie wysyłamy danych do modeli.
+**Zakres konieczny.** Warunkiem 1.0 są Auto Care, lokalny bilans, ochrona danych i czytelna obsługa dostępów. W pozostałych funkcjach sprawdzamy brak regresji. Rozbudowa iCloud, archiwum i asystenta ma niezależne terminy. Wysyłka do modelu wymaga pytania użytkownika albo jego zgody na ograniczoną obserwację nowych skanów.
 
 **Wariant paska.** U góry Auto Care, niżej miejsca, opcjonalny skrót do Projektów, u dołu Dostępy i Ustawienia. Wewnątrz Maca Zajętość, Foldery, Projekty i Autostart. Monitoring i Diagnostyka są przy wykresie. Zachowujemy polecenia menu Widok i skróty. [Porównanie sześciu tras](nawigacja.md#nawigacja-według-miejsc) uwzględnia koszt dodatkowego kliknięcia. Jeżeli próba wypadnie gorzej, zostaje obecny pasek z bezpośrednimi wejściami. Zakres funkcji pozostaje ten sam.
 
@@ -96,7 +96,7 @@ Claude Fable 5.2 ocenił pierwszy szkic, propozycję menu i próby 32–38. Zakw
 | Pliki i aplikacje | Po sprawdzeniu identyfikacji obiektów dodać duże i stare pliki, pobrania, duplikaty potwierdzane treścią i raport resztek aplikacji. Osobno ocenić podobne zdjęcia i mapę dysku. |
 | Historia i Time Machine | Po 2C porównać ten sam folder na kopiach testowych. Oznaczyć źródło i pominięcia. Zbadać alerty o nawracającym przyroście i prognozy. |
 | Konta i poczta | Po 2A osobno zbadać odczyt limitu konta, stan synchronizacji i załączniki. Pokazać osobne konsekwencje dla Maca i serwera. |
-| [Asystent #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) | Po ustabilizowaniu nawigacji udostępnić wybranemu agentowi widoczne akcje odczytu z możliwością przerwania. [Notatki](agenci.md) pozostają opcją. Bez narzucania struktury projektów ani uprawnień do porządków. |
+| [Asystent #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) | W 0.11.0 działa [rozmowa o skanie](agenci.md#asystent-skanu), czasowa obserwacja oraz proponowanie widoków przez Codex. Kolejny krok to wybór innego dostawcy lub lokalnego agenta oraz historia zaakceptowanych akcji. [Notatki](agenci.md) pozostają opcją. Bez narzucania struktury projektów ani uprawnień do porządków. |
 | [Pozostałe platformy](platformy.md) | Po walidacji na Macu sprawdzić przenośność obliczeń na Windows, potem pracę na wybranych folderach i raportach w iOS, iPadOS i Androidzie. |
 
 Antywirus, automatyczna konserwacja, aktualizowanie innych aplikacji i rozbudowany dezinstalator pozostają poza pierwszym stabilnym wydaniem. [Zestawienie różnic](porownanie-cleanmymac.md) służy do ustalania kolejności według rzeczywistych zadań.

@@ -2,7 +2,7 @@
 
 **Ile miejsca można odzyskać na Macu?** MyCleanMacTool pokazuje, ile zajmują pamięci podręczne i pliki kompilacji. Osobny wykres pomaga sprawdzić, co zmieniło się od ostatniej instalacji zależności lub kompilacji projektu.
 
-**0.10.0 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Pomiary zostają na Macu. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
+**0.11.0 · Build 14 · wersja testowa na macOS.** Natywny interfejs SwiftUI. Skan działa lokalnie. Podsumowanie można udostępnić asystentowi. Aplikacja nie przenosi ani nie usuwa skanowanych plików.
 
 [Stan prac](docs/tematy.md) · [Wyniki CI](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) · [Scenariusze testowe](docs/plan.md) · [Zgłoszenia na GitHubie](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
@@ -38,6 +38,12 @@ open .build/MyCleanMacTool.app
 
 Podczas pracy aplikacji pomiar wolumenu odbywa się co minutę, a skan folderów domyślnie co 15 minut. Zamknięcie okna pozostawia aplikację na pasku menu. Monitoring można wstrzymać lub zakończyć aplikację.
 
+## Analiza skanu i pierwsze porządki
+
+**Asystent** w prawym górnym rogu (⇧⌘J) pozwala zapytać o wynik przez Codex CLI zalogowany do ChatGPT. Wybierz **Podejrzyj treść** przed wysłaniem albo skopiuj samo zestawienie dla własnego agenta. **Obserwuj skany** po osobnym potwierdzeniu przekazuje do trzech podsumowań w ciągu 30 minut. [Zakres danych, zatrzymywanie i wymagania](docs/agenci.md#asystent-skanu)
+
+W **Auto Care → Pliki kompilacji Swift** kliknij **Sprawdź przed porządkami** przy lokalnym katalogu `.build`. Zobaczysz powody, dla których warto go zachować. Ręcznie dodany plik może wyglądać jak produkt kompilacji. Sprawdzenie działa bez AI. Przenoszenie do Kosza pozostaje wyłączone. [Próba pomiaru i przywracania](docs/proba-pomiaru.md) korzysta z oddzielnych danych testowych.
+
 ## Jak czytać wyniki
 
 | Obserwacja | Interpretacja |
@@ -66,7 +72,7 @@ W **Autostarcie** naciśnij **⌘F** i wyszukaj program lub identyfikator. Zobac
 
 ## Architektura
 
-Jeden proces łączy okno SwiftUI i menu systemowe. Oba widoki korzystają z tego samego stanu pomiarów.
+Jeden proces łączy okno SwiftUI i menu systemowe. Opcjonalny asystent uruchamia Codex CLI w osobnym procesie. Oba widoki korzystają z tego samego stanu pomiarów.
 
 | Kod | Odpowiedzialność |
 |---|---|

@@ -88,6 +88,7 @@ final class Monitor: ObservableObject {
   @Published var live: Sample?
   @Published var history: [Sample] = []
   @Published var snapshots: [Snapshot] = []
+  @Published private(set) var historyGeneration = 0
   @Published var paths = [String]()
   @Published var running: Job?
   @Published var progress = ""
@@ -437,6 +438,7 @@ final class Monitor: ObservableObject {
   func clear() {
     do {
       try db?.clear()
+      historyGeneration += 1
       recoveryError = nil
       snapshots.removeAll()
       history.removeAll()

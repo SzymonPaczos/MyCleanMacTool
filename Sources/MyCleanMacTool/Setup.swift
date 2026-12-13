@@ -57,7 +57,8 @@ struct Setup: View {
             .defaultAction)
         }
         Label(
-          "Pomiary zostają na Macu. Skan nie przenosi ani nie usuwa plików.", systemImage: "lock"
+          "Skan działa lokalnie i nie zmienia plików. Udostępnienie statystyk asystentowi wymaga Twojej decyzji.",
+          systemImage: "lock"
         ).small()
       }.padding(.vertical, 32).frame(maxWidth: 640).padding(.horizontal, 36)
         .frame(maxWidth: .infinity).foregroundStyle(CarePalette.ink)
@@ -200,7 +201,8 @@ struct Preferences: View {
             Button("Anuluj", role: .cancel) {}
           } message: {
             Text(
-              "To usunie zapisane pomiary dysku i folderów. Obserwowane pliki pozostaną bez zmian.")
+              "Usuniesz lokalne pomiary i rozmowę z asystentem. Obserwacja skanów przez asystenta się zakończy. Pliki pozostaną bez zmian."
+            )
           }
       }
     }
