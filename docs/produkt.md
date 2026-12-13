@@ -16,7 +16,7 @@ Poniższe scenariusze opisują projekt kolejnych funkcji. [Stan wdrożenia](tema
 
 ### Wybór źródeł
 
-Pytanie **„Co chcesz sprawdzić?”** jest dostępne w ustawieniach skanu. Obecnie można wskazać Maca i dysk zewnętrzny. Chmury i poczta są oznaczone jako planowane. Po dodaniu integracji użytkownik powinien móc wybrać każde źródło niezależnie.
+Pytanie **„Co chcesz sprawdzić?”** jest dostępne w ustawieniach skanu. Obecnie można wskazać Maca i dysk zewnętrzny. Dostępy obejmują lokalne kopie iCloud Drive i innych dostawców. Obsługa kont chmurowych i pocztowych pozostaje w planie. Po dodaniu integracji użytkownik powinien móc wybrać każde źródło niezależnie.
 
 | Opcja | Objaśnienie w oknie | Co pojawia się po wybraniu |
 |---|---|---|
@@ -36,7 +36,7 @@ Pytanie **„Co chcesz sprawdzić?”** jest dostępne w ustawieniach skanu. Obe
 
 ## Nawigacja
 
-[Projekt macOS](projekt-macos.md) określa kolejne etapy dla działającej aplikacji. Poniższy szerszy wariant zakłada również integrację kont i agentów.
+Aktualny układ i [wariant z miejscami](nawigacja.md#nawigacja-według-miejsc) opisuje mapa nawigacji. Poniżej zachowujemy wcześniejszy wariant oparty na zadaniach jako materiał do porównania. Uwzględnia integrację kont i agentów.
 
 Stały lewy pasek zawiera **Auto Care, Zmiany, Dysk, Autostart, Konta, Agentów, Plan i Historię**. U dołu są Reguły i Ustawienia. Górna belka zachowuje wolumen lub konto, zakres czasu, stan pomiaru i wyszukiwarkę. Środek służy do porównywania wyników. Po prawej otwiera się inspektor zaznaczonej pozycji. W wąskim oknie szczegół zajmuje miejsce listy, a powrót zachowuje filtr, sortowanie i zaznaczenie. Menu na pasku macOS pokazuje tylko zapas, ostatnią istotną zmianę, stan obserwacji i pauzę.
 
@@ -47,7 +47,7 @@ Stały lewy pasek zawiera **Auto Care, Zmiany, Dysk, Autostart, Konta, Agentów,
 | Dysk | Co zajmuje miejsce? | Drzewo lub lista wg projektu, aplikacji i rodzaju danych. Kolumny rozmiaru, alokacji, przyrostu i możliwego odzysku. Osobna grupa dla niewyjaśnionych różnic. |
 | Konta | Gdzie są kopie? | Mac, dostawca, kopia zapasowa, stan synchronizacji i data sprawdzenia. Rozmiar na serwerze ma własną jednostkę rozliczeniową. |
 | Agenci | Kto potrzebuje tych danych? | Projekty, wiadomości, aktywne zadania, zgłoszone zależności i czas ostatniej aktualizacji. Link do powiązanej pozycji na dysku. |
-| Plan | Co się zmieni, gdy wybiorę kilka pozycji? | Wspólny koszt zależności, skutki dla Maca i konta, czas odtworzenia, blokady, ryzyko oraz lista pozycji pominiętych. Pierwsze wydanie tylko symuluje. |
+| Plan | Co się zmieni, gdy wybiorę kilka pozycji? | Wspólny koszt zależności, skutki dla Maca i konta, czas odtworzenia, blokady, ryzyko oraz lista pozycji pominiętych. Najpierw symulacja, potem [próba lokalna z potwierdzeniem](droga-do-1.0.md). |
 | Historia | Czy miejsce wróciło? | Ostatni pomiar przed i po, równoległe zmiany, oczekiwany przedział, różnica i ewentualny nawrót. Link do źródłowego zdarzenia. |
 | Reguły | Jak uniknąć powtórki? | Progi, wyciszenia z terminem, ochrona aktywnych projektów i symulacja retencji z listą wyjątków. |
 | Ustawienia | Co aplikacja widzi i przechowuje? | Zakresy i powody dostępu, odłączenie konta, częstotliwość, budżet pracy, retencja, model lokalny, eksport i usunięcie danych aplikacji. |

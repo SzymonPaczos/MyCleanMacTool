@@ -97,3 +97,36 @@ Podczas skanu do trwającego zadania możesz wrócić z innej zakładki przez **
 **Próba do przeprowadzenia.** Pokaż na fikcyjnych danych skok zajętości i późniejszy skan. Poproś o znalezienie folderu oraz wskazanie czasu jego pomiaru. Sprawdź, czy użytkownik odróżnia raport otwarty w Eksploratorze od danych historycznych w bilansie.
 
 Szczegółowe mapy opisują [Auto Care od skanu do folderu](przejscia.md) i [Autostart od listy do wyjaśnienia](autostart-przejscia.md). Każda podaje wersję, której dotyczą pomiary.
+
+---
+
+## Nawigacja według miejsc
+
+**Wariant po 0.9.0, bez wdrożenia.** W [projekcie macOS](projekt-macos.md) rozważaliśmy skrócenie listy funkcji do siedmiu pozycji. Poniższy wariant zaczyna się od pytania „Gdzie są moje dane?”. Zachowuje Auto Care jako szybki start i przenosi wybór zadania do konkretnego miejsca.
+
+| Proponowany pasek boczny | Dokąd trafią obecne zakładki |
+|---|---|
+| **Auto Care** | **Auto Care** z dotychczasowym skanem Maca i rankingiem folderów. |
+| **Ten Mac** · np. MacBook | Domyślnie „Zajętość” (obecna **Zajętość dysku**). Z wykresu przejdziesz do tabeli pomiarów (**Monitoring**) i szczegółów bilansu (**Diagnostyka**). Obok „Zajętości” znajdą się „Foldery” (obecny **Eksplorator folderów**), **Projekty** i **Autostart**. |
+| **iCloud Drive · na tym Macu** | Nowe wejście do lokalnych kopii. Pokaż stan odczytu z [Dostępów](../Sources/MyCleanMacTool/Access.swift) i przejście do „Folderów”. Wielkość lokalnych kopii nie określa wykorzystania konta. |
+| **Każdy dysk osobno** · nazwa wolumenu | „Foldery” dla tego dysku i **Archiwum** z akcją „Zaproponuj porządek…” od razu przy nazwie dysku. Po odłączeniu pokaż czas ostatniego odczytu i zablokuj nowy skan do ponownego podłączenia. |
+| **Narzędzia** · stała sekcja u dołu | **Dostępy** i **Ustawienia** jako dwa widoczne odnośniki. Zachowaj ⌘, oraz bezpośrednie polecenia w menu Widok. |
+
+Wybór miejsca nie powinien sam uruchamiać skanu ani prośby o zgodę. Zachowaj przy powrocie wybrany dysk, okres i wahanie. Po przejściu z bilansu do folderu pokaż czas obu odczytów, jeśli raport jest nowszy niż badane zdarzenie. Lokalnych danych iCloud nie dodawaj ponownie do zajętości Maca.
+
+### Koszt dojścia z innej zakładki
+
+Liczymy kliknięcia od widocznego paska do wskazanego celu, bez skrótów. W Dostępach początkowo wybrano Pobrane. Po prawej są przewidywania dla projektu. W próbie z nośnikiem zaczynamy bez planu i kończymy przed wyborem folderu w macOS.
+
+| Cel | Kod 0.9.0 | Propozycja |
+|---|---|---|
+| Zobaczyć wykres zajętości | **1** · Zajętość dysku | **1** · Ten Mac |
+| Otworzyć listę usług w tle | **1** · Autostart | **2** · Ten Mac → Autostart |
+| Zobaczyć rozmiary zależności po skanie | **1** · Projekty | **2** · Ten Mac → Projekty |
+| Sprawdzić ostatni stan dostępu do lokalnych kopii iCloud Drive | **2** · Dostępy → iCloud Drive | **1** · iCloud Drive · na tym Macu |
+| Rozpocząć wybór folderu do uporządkowania | **2** · Archiwum → Zaproponuj porządek… | **2** · nazwa dysku → Zaproponuj porządek… |
+| Otworzyć harmonogram | **1** · Ustawienia | **1** · Ustawienia |
+
+Osoby często sprawdzające zależności mogłyby przypiąć **Projekty** do paska. Po przypięciu otwarcie widoku kosztowałoby **1** kliknięcie. Tabela zakłada układ domyślny.
+
+**Ryzyko i test nazw.** „Ten Mac” może ukryć Autostart i Projekty, a „iCloud” sugerować dostęp do całego konta. Pokaż same nazwy w dwóch układach w zmiennej kolejności. Poproś o znalezienie programu uruchamianego w tle, sprawdzenie miejsca zajętego przez lokalne kopie z chmury i przygotowanie porządku na jednym z dwóch podłączonych nośników. Bez wskazówek zapisz pierwszy wybór, cofnięcia i oczekiwany zakres danych. Porównaj „Ten Mac” z nazwą komputera oraz „iCloud” z „iCloud Drive · na tym Macu”.

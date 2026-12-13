@@ -8,6 +8,11 @@ Weryfikacja lokalna obejmuje 91 testów Swift, 10 testów ścieżek UX, 5 testó
 
 **Ile miejsca można odzyskać i na czym?** W Auto Care użytkownik uruchamia skan, odczytuje szacunek i otwiera największą kategorię lub ranking folderów. Widok **Zajętość dysku** odpowiada na drugie pytanie o to, co zmieniło się między pomiarami, np. po instalacji zależności i kompilacji projektu.
 
+## Najbliższe decyzje
+
+1. **Nawigacja według miejsc.** Porównać [wariant z Auto Care, Makiem, iCloud Drive i dyskami](nawigacja.md#nawigacja-według-miejsc) z obecnymi dziesięcioma zakładkami. Sprawdzić odnajdywanie Projektów i Autostartu. Układ 0.9.0 pozostaje bez zmian podczas oceny.
+2. **Zakres 1.0.** [Propozycja kolejności prac i prób odbiorowych](droga-do-1.0.md) prowadzi od oszacowania miejsca do potwierdzonego wyboru i ponownego pomiaru. Najpierw przygotować plan Auto Care bez zmiany plików. [Porównanie z CleanMyMac](porownanie-cleanmymac.md) oddziela braki od funkcji odłożonych na później.
+
 ## Co działa i jak to sprawdzić
 
 | Obszar | Dostępne w aplikacji | Następna próba |
@@ -21,6 +26,7 @@ Weryfikacja lokalna obejmuje 91 testów Swift, 10 testów ścieżek UX, 5 testó
 
 ## Decyzje projektowe
 
+- **[Wersjonowanie](wersjonowanie.md).** Poprawki zmieniają trzeci człon, nowe funkcje drugi. Wydanie 1.0.0 oznacza gotowość do codziennego użytku. Numer kompilacji rośnie oddzielnie.
 - **Interfejs macOS.** Zaakceptowano wygląd i animacje Auto Care oraz układ pozostałych dziewięciu zakładek w wersji 0.9.0. Te widoki są punktem odniesienia dla kolejnych funkcji.
 - **Zakres na starcie.** W [pierwszej wersji](https://github.com/SzymonPaczos/MyCleanMacTool/commit/6e1c63a) konfiguracja poprzedzała pomiary. [Automatyczny start](https://github.com/SzymonPaczos/MyCleanMacTool/commit/8cdb498) pozwala od razu tworzyć historię. [Oddzielne zgody](https://github.com/SzymonPaczos/MyCleanMacTool/commit/6acbaab) pozwalają pominąć chronione foldery. Zmiana zakresu rozpoczyna nowe porównanie folderów i zachowuje historię dysku.
 - **Wiarygodność pomiaru.** Wykres pokazuje zmianę zajętości wolumenu. Skan katalogu mierzy przydzielone bloki. Aplikacja nie identyfikuje procesu odpowiedzialnego za zapis. Pominięcie folderu nie oznacza zwolnienia miejsca.
@@ -28,7 +34,7 @@ Weryfikacja lokalna obejmuje 91 testów Swift, 10 testów ścieżek UX, 5 testó
 
 ## Sprawdzenie interfejsu
 
-**[Przeprojektowanie aplikacji na Macu](projekt-macos.md)** objęło pozostałe dziewięć zakładek i wybór źródeł. W każdej zakładce można teraz śledzić skan i go anulować. Dostępy odróżniają udany test od objęcia folderu skanem. [Dwie mapy i macierz dziewięciu tras](nawigacja.md) pokazują m.in. drogę od wykresu do pomiarów i folderów. Następna próba obejmuje zmianę zakładki w trakcie skanu, obsługę klawiaturą, powrót fokusu i VoiceOver według [planu weryfikacji](plan.md).
+**[Przeprojektowanie aplikacji na Macu](projekt-macos.md)** objęło pozostałe dziewięć zakładek i wybór źródeł. W każdej zakładce można teraz śledzić skan i go anulować. Dostępy odróżniają udany test od objęcia folderu skanem. [Dwie mapy i macierz dziewięciu tras](nawigacja.md) pokazują m.in. drogę od wykresu do pomiarów i folderów. W działającej wersji 0.9.0 sprawdzono przejście z wykresu do tabeli, powrót do trwającego skanu i otwarcie Ustawień skrótem ⌘, na Macu. Pozostaje sprawdzić całą trasę klawiaturą, powrót fokusu i VoiceOver według [planu weryfikacji](plan.md).
 
 [Porównanie ścieżek](przejscia.md) obejmuje 27 scenariuszy. W każdej badanej wersji własnej aplikacji wystarcza jedno polecenie skanu. Od 0.6.0 jedno kliknięcie prowadzi też do rankingu folderów ze wszystkich kategorii. [Matryca funkcji konkurencji](konkurencja.md) i [narzędzia do audytu](narzedzia-ux.md) pomagają zaplanować dalsze testy. Następna próba ma sprawdzić, czy użytkownik bez podpowiedzi znajduje największy folder i wyjaśnia konsekwencje jego usunięcia.
 

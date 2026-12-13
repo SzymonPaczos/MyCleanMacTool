@@ -6,6 +6,8 @@
 
 [Stan prac](docs/tematy.md) · [Wyniki CI](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) · [Scenariusze testowe](docs/plan.md) · [Zgłoszenia na GitHubie](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
+[Droga do 1.0](docs/droga-do-1.0.md) · [Zasady wersjonowania](docs/wersjonowanie.md) · [Porównanie z CleanMyMac](docs/porownanie-cleanmymac.md)
+
 ## Jak uruchomić
 
 Wymagania to macOS 14 lub nowszy oraz narzędzia Xcode ze Swift 5.10 lub nowszym. [Pakiet Swift](Package.swift) korzysta z bibliotek systemowych. Z katalogu głównego repozytorium wykonaj
