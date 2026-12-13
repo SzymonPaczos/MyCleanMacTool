@@ -2,29 +2,31 @@
 
 [Uruchomienie](../README.md) · [Plan funkcji i prac](droga-do-1.0.md) · [Plan weryfikacji](plan.md) · [GitHub Issues](https://github.com/SzymonPaczos/MyCleanMacTool/issues)
 
-**[0.14.0 · Build 17](https://github.com/SzymonPaczos/MyCleanMacTool/commit/25989ab) · macOS 14+ · wersja testowa**
+**[0.15.0 · Build 18](https://github.com/SzymonPaczos/MyCleanMacTool/commit/421290f) · macOS 14+ · wersja testowa**
 
-Weryfikacja lokalna obejmuje 196 testów Swift, 14 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
+Weryfikacja lokalna obejmuje 214 testów Swift, 17 testów ścieżek UX, 5 testów prototypu notatek i budowę pakietu z podpisem ad hoc. [GitHub Actions](https://github.com/SzymonPaczos/MyCleanMacTool/actions/workflows/macos.yml) powtarza te kroki na macOS.
 
 **Ile miejsca można odzyskać i na czym?** W Auto Care użytkownik uruchamia skan, odczytuje szacunek i otwiera największą kategorię lub ranking folderów. Widok **Zajętość dysku** odpowiada na drugie pytanie o to, co zmieniło się między pomiarami, np. po instalacji zależności i kompilacji projektu.
 
 ## Analiza i pierwsze porządki
 
+**[Decyzje AI](agenci.md#dziennik-decyzji-ai)** w Auto Care → Historia porządków pokazują do 200 ostatnich ocen. Można sprawdzić, co zaakceptował lub odrzucił model, czy operacja się rozpoczęła, ile przeniesiono i jak zmieniło się wolne miejsce. Osobne wyczyszczenie ocen zachowuje spisy przywracania.
+
+**[Porządki npm, pip i Yarn](porzadki-npm.md)** w Auto Care pozwalają wybrać zweryfikowane pliki z jednej kategorii, przenieść je do Kosza i przywrócić. Wersja 0.15.0 dodaje pobrane pakiety wheel pip i globalne archiwa Yarn Berry. Dla Yarn trzeba dodatkowo potwierdzić ryzyko przerwania działania projektu Plug’n’Play. Aplikacja nie opróżnia Kosza. [Mapa 48 scenariuszy](porzadki-przejscia.md) obejmuje zmianę kategorii, dostęp do pamięci podręcznej i obsługę dziennika. Na danych testowych sprawdzono przy minimalnym rozmiarze okna układ panelu w obu motywach.
+
 **[Tryb deweloperski](agenci.md#ocena-planu-porządków)** w Ustawieniach pozwala wybrać Codex lub Claude do oceny planu przed przeniesieniem do Kosza i przed przywróceniem z historii. Pozytywna ocena odblokowuje osobne potwierdzenie. Odmowa lub błąd zatrzymuje operację. Na nowej instalacji ocena jest wyłączona. Włączenie nie zmienia ustawień stałych analiz.
 
 Oba narzędzia zwróciły poprawną decyzję dla fikcyjnego planu. W podglądzie poza ekranem sprawdzono ustawienia, pytanie, zgodę i odmowę w obu motywach. [Testy](../tests/MyCleanMacToolTests/NPMCleanupTests.swift) obejmują m.in. odpowiedź po anulowaniu, błędy, ponowienie i podmianę wyboru przy identycznych sumach. Następna próba z użytkownikiem powinna sprawdzić, czy odróżnia on akceptację modelu od wykonania operacji. Kontynuować 0A i 3A z listy poniżej.
-
-**[Porządki npm](porzadki-npm.md)** są dostępne w Auto Care. Użytkownik wybiera sprawdzone pliki, potwierdza przeniesienie do Kosza i może przywrócić je z historii. Po operacji widzi rozmiar i osobny bilans wolnego miejsca. Aplikacja nie opróżnia Kosza. [Mapa 29 ścieżek](porzadki-przejscia.md) obejmuje też odmowę, anulowanie i konflikty. Przy minimalnym rozmiarze okna przycisk mieści się pod wynikiem skanu.
 
 [Asystent skanu #7](https://github.com/SzymonPaczos/MyCleanMacTool/issues/7) otwiera zakładkę **Analizy**. Po włączeniu Codex ocenia ostatni nieoceniony wynik i kolejne udane skany folderów. [Historia](agenci.md#asystent-skanu) pozostaje na Macu do ręcznego wyczyszczenia. Zmiana zakresu zatrzymuje automat. Ręczna rozmowa ma osobny kontekst i nie trafia do historii analiz.
 
 Sprawdzono w działającej aplikacji włączenie skrótem i potwierdzenie, zapis odpowiedzi, a następnie zapis oceny kolejnego skanu przy zamkniętym panelu. [Testy sesji](../tests/MyCleanMacToolTests/AdvisorSessionTests.swift) obejmują m.in. skan bez okna, równoczesne wyniki, odtworzenie kolejki, przerwanie oraz cofnięcie zgody. [Mapa przejść](analizy-przejscia.md) porównuje dostęp do ocen w 0.11.0 i 0.12.0. [Zestaw siedmiu scenariuszy](ocena-modeli.md) jest gotowy do późniejszych prób z małymi modelami lokalnymi. Nie ma jeszcze wyników porównania.
 
-Po pilotażu npm kontynuujemy weryfikację pochodzenia produktów SwiftPM i pomiar Kosza (3A i 0A). Pilotaż miejsc pozostaje otwarty.
+Po rozszerzeniu pilotażu na pip i Yarn kontynuujemy weryfikację pochodzenia produktów SwiftPM i pomiar Kosza (3A i 0A). Pilotaż miejsc pozostaje otwarty.
 
 **3A.** W Auto Care przy wybranym lokalnym folderze `.build` można sprawdzić zawartość przed porządkami. [Próba 75 projektów](../tests/MyCleanMacToolTests/SwiftProductReviewTests.swift) potwierdziła ograniczenie rankingu do 30 pozycji. W 15 projektach ręcznie dodany plik `.o` spełniał regułę tak samo jak produkt kompilacji. Nazwa i położenie nie potwierdzają pochodzenia. Żaden katalog nie uzyskał zgody na przeniesienie.
 
-**0A.** [Symulacja w katalogu tymczasowym](proba-pomiaru.md) objęła trzy miary miejsca, sprawdzenie tożsamości i treści po przywróceniu oraz konflikt nazwy. W dwóch [próbach npm na osobnym wolumenie APFS](porzadki-npm.md#weryfikacja) systemowy Kosz przyjął wybrane pliki. Po ponownym uruchomieniu procesu odtworzono je z dziennika i sprawdzono zgodność bajt po bajcie. Pozostaje pomiar w trzech punktach na izolowanym koncie.
+**0A.** [Symulacja w katalogu tymczasowym](proba-pomiaru.md) objęła trzy miary miejsca, sprawdzenie tożsamości i treści po przywróceniu oraz konflikt nazwy. W dwóch [próbach npm na osobnym wolumenie APFS](porzadki-npm.md#weryfikacja) systemowy Kosz przyjął wybrane pliki. Po ponownym uruchomieniu procesu odtworzono je z dziennika i sprawdzono zgodność bajt po bajcie. W 0.15.0 dwukrotnie sprawdzono na oddzielnym wolumenie przeniesienie i przywrócenie wszystkich trzech kategorii. Zgadzały się sumy 18 plików kontrolnych. Pozostaje pomiar w trzech punktach na izolowanym koncie.
 
 ## Miejsca w wersji testowej
 
@@ -38,7 +40,7 @@ Po pilotażu npm kontynuujemy weryfikację pochodzenia produktów SwiftPM i pomi
 
 1. **Eksperymenty 0A i 3A.** Na izolowanym koncie powtórzyć pomiar z systemowym Koszem. Dla małego katalogu produktów jednego celu SwiftPM sprawdzić manifest kompilacji, ignorowanie przez Git i wykrywanie zmian ręcznych. Przy braku dowodów zawęzić regułę lub wybrać inną kategorię. [Próby 32–42](plan.md#pierwsze-porządki-w-auto-care) opisują oczekiwane zachowanie. Produkty SwiftPM pozostają w podglądzie.
 2. **Równolegle 1A, 2A i 2B.** Porównać [oba działające układy z pięcioma osobami](nawigacja.md#jak-sprawdzić-wariant-przed-wdrożeniem), sprawdzić granice odczytu i zebrać pomiary bazowe monitoringu. Zachować możliwość wyboru klasycznego paska na czas prób.
-3. **Porządki i cofanie.** Na koncie testowym zweryfikować odmowę dostępu do Kosza, odłożenie folderu przez Finder i przywracanie po restarcie Maca. Sprawdzić koszt walidacji na dużych zbiorach oraz zrozumiałość nazw w liście npm. Dla produktów SwiftPM zachować kolejność 3B, 4A, 5A, 4B po potwierdzeniu pochodzenia plików.
+3. **Porządki i cofanie.** Na koncie testowym zweryfikować odmowę dostępu do Kosza, odłożenie folderu przez Finder i przywracanie po restarcie Maca. Sprawdzić skutki przeniesienia archiwum używanego przez przykładowy projekt Plug’n’Play. Zmierzyć koszt walidacji dużych zbiorów i ocenić zrozumiałość listy npm. Dla produktów SwiftPM zachować kolejność 3B, 4A, 5A, 4B po potwierdzeniu pochodzenia plików.
 
 [Pomiar efektu #8](https://github.com/SzymonPaczos/MyCleanMacTool/issues/8) · [Próba menu #9](https://github.com/SzymonPaczos/MyCleanMacTool/issues/9) · [Plan SwiftPM #10](https://github.com/SzymonPaczos/MyCleanMacTool/issues/10) · [Przywracanie #11](https://github.com/SzymonPaczos/MyCleanMacTool/issues/11)
 
