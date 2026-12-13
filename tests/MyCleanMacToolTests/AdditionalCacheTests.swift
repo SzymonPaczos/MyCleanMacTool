@@ -50,12 +50,32 @@ final class AdditionalCacheTests: XCTestCase {
   }
 
   private func metadata(_ length: Int) -> Data {
-    func s(_ text: String) -> [UInt8] { [0xa0 + UInt8(text.utf8.count)] + text.utf8 }
-    var data = Array("cc=4,".utf8) + [0x82] + s("response") + [0x86]
-    data += s("body") + [0xc4, 0] + s("headers") + [0x82]
-    data += s("Content-Length") + s(String(length)) + s("Content-Type") + s("binary/octet-stream")
-    data += s("status") + [0xcc, 200] + s("version") + [11] + s("reason") + s("OK")
-    data += s("decode_content") + [0xc2] + s("vary") + [0x80]
+    var data = Array("cc=4,".utf8)
+    func field(_ text: String) {
+      data.append(0xa0 + UInt8(text.utf8.count))
+      data.append(contentsOf: text.utf8)
+    }
+    data.append(0x82)
+    field("response")
+    data.append(0x86)
+    field("body")
+    data.append(contentsOf: [0xc4, 0])
+    field("headers")
+    data.append(0x82)
+    field("Content-Length")
+    field(String(length))
+    field("Content-Type")
+    field("binary/octet-stream")
+    field("status")
+    data.append(contentsOf: [0xcc, 200])
+    field("version")
+    data.append(11)
+    field("reason")
+    field("OK")
+    field("decode_content")
+    data.append(0xc2)
+    field("vary")
+    data.append(0x80)
     return Data(data)
   }
 
